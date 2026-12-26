@@ -140,5 +140,17 @@ expectValid("example project is valid", example);
   expectInvalid("unknown rule action is rejected", d);
 }
 
+{
+  const d = clone();
+  d.sources = [{ path: "src/my_code.c", language: "c" }];
+  expectValid("project with valid sources is valid", d);
+}
+
+{
+  const d = clone();
+  d.sources = [{ path: "../evil.c" }];
+  expectInvalid("source path with '..' is rejected by schema pattern", d);
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed === 0 ? 0 : 1);

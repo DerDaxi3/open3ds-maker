@@ -251,6 +251,24 @@
         "default_output": { "type": "string", "enum": ["cia", "3dsx"] }
       }
     },
+    "sources": {
+      "type": "array",
+      "description": "User-provided C/C++ source files compiled with the runtime. Optional.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path"],
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^(?!.*\\.\\.)(?!/).+$",
+            "description": "Path relative to project root, e.g. \"src/my_code.c\". No '..' or absolute paths."
+          },
+          "language": { "type": "string", "enum": ["c", "cpp"] }
+        }
+      }
+    },
     "rules": {
       "type": "array",
       "description": "Event-driven game rules. Optional for backward compatibility.",

@@ -24,6 +24,10 @@ pub struct ProjectFile {
     /// (without this field) still load.
     #[serde(default)]
     pub rules: Vec<EventRule>,
+    /// User-provided C/C++ source files compiled with the runtime.
+    /// Defaults to empty for backward compatibility.
+    #[serde(default)]
+    pub sources: Vec<SourceFile>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -142,6 +146,16 @@ pub struct Action {
     pub params: BTreeMap<String, serde_json::Value>,
 }
 
+/// A user-provided C or C++ source file that gets compiled together with
+/// the runtime. Paths are relative to the project root (e.g. "src/my_code.c").
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct SourceFile {
+    pub path: String,
+    /// "c" or "cpp". Defaults to ".cpp" extension detection on save.
+    #[serde(default)]
+    pub language: String,
+}
+
 /// An event-driven rule: when `event` fires (optionally for `target`),
 /// execute the list of `actions`.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -252,6 +266,7 @@ impl ProjectFile {
                 default_output: "cia".to_string(),
             },
             rules: Vec::new(),
+            sources: Vec::new(),
         }
     }
 
@@ -335,6 +350,20 @@ impl ProjectFile {
                 if action.action.is_empty() {
                     errors.push(format!("rule '{}' has an action with empty type", rule.id));
                 }
+            }
+        }
+
+        for src in &self.sources {
+            if src.path.is_empty() {
+                errors.push("source file has an empty path".to_string());
+            } else if src.path.contains("..") || src.path.starts_with('/') {
+                errors.push(format!("source path '{}' must be relative and safe", src.path));
+            }
+            if !src.language.is_empty() && src.language != "c" && src.language != "cpp" {
+                errors.push(format!(
+                    "source '{}' has invalid language '{}' (expected 'c' or 'cpp')",
+                    src.path, src.language
+                ));
             }
         }
 
@@ -684,6 +713,30 @@ mod tests {
         data.extend_from_slice(&height.to_be_bytes());
         data.extend_from_slice(&[8, 6, 0, 0, 0]); // bit depth, color type, etc.
         data
+    }
+
+    #[test]
+    fn sources_roundtrip_and_validation() {
+        let mut p = ProjectFile::new("my-game", "My Game", "Tester");
+        assert!(p.sources.is_empty());
+        p.sources.push(SourceFile {
+            path: "src/my_code.c".to_string(),
+            language: "c".to_string(),
+        });
+        assert!(p.validate().is_ok());
+
+        let json = serde_json::to_string(&p).unwrap();
+        let loaded: ProjectFile = serde_json::from_str(&json).unwrap();
+        assert_eq!(loaded.sources.len(), 1);
+        assert_eq!(loaded.sources[0].path, "src/my_code.c");
+
+        // Unsafe path is rejected
+        let mut bad = ProjectFile::new("my-game", "My Game", "Tester");
+        bad.sources.push(SourceFile {
+            path: "../evil.c".to_string(),
+            language: "c".to_string(),
+        });
+        assert!(bad.validate().is_err());
     }
 
     #[test]
