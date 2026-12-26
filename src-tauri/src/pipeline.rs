@@ -101,6 +101,11 @@ fn run(steps: &mut Vec<BuildStep>, name: &str, tools: &Path, tool: &str, args: &
     if success { Ok(()) } else { Err(format!("{name} fehlgeschlagen")) }
 }
 
+/// bannertool lehnt leere Texte ab.
+fn or<'a>(value: &'a str, fallback: &'a str) -> &'a str {
+    if value.trim().is_empty() { fallback } else { value }
+}
+
 fn package(
     p: &ProjectFile,
     title_id: &str,
@@ -130,8 +135,9 @@ fn package(
     let name = &p.project.name;
     let args = |list: &[&str]| list.iter().map(|s| s.to_string()).collect::<Vec<_>>();
     run(steps, "Icon erzeugen", tools, "bannertool", &args(&[
-        "makesmdh", "-s", &p.project.display_name, "-l", &p.project.description,
-        "-p", &p.project.author, "-i", &text(&dir.join(&p.cia_metadata.icon)), "-o", &smdh,
+        "makesmdh", "-s", &p.project.display_name,
+        "-l", or(&p.project.description, &p.project.display_name),
+        "-p", or(&p.project.author, "Unbekannt"), "-i", &text(&dir.join(&p.cia_metadata.icon)), "-o", &smdh,
     ]))?;
 
     if format != "cia" {
