@@ -3,10 +3,19 @@
 #include <fstream>
 #include <sstream>
 
+// User-code hooks. User-provided C/C++ files (staged into source/ by the
+// build pipeline) may define these; they are weak symbols so the runtime
+// links even when they are not defined.
+extern "C" {
+    void user_init() __attribute__((weak));
+    void user_update() __attribute__((weak));
+}
+
 void Game::init() {
     top = C2D_CreateScreenTarget(GFX_TOP, GFX_LEFT);
     bottom = C2D_CreateScreenTarget(GFX_BOTTOM, GFX_LEFT);
     C2D_Prepare();
+    if (user_init) user_init();
 }
 
 void Game::shutdown() {
@@ -203,6 +212,7 @@ void Game::updatePlayer(u32 keysHeld, int circleDX) {
 
 void Game::update(u32 keysHeld, int circleDX, bool touched, int touchX, int touchY) {
     updatePlayer(keysHeld, circleDX);
+    if (user_update) user_update();
 
     if (!touched) return;
     for (const auto& t : touchBindings) {
