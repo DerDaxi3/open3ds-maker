@@ -1,3 +1,4 @@
+import { useRef, useState } from "react";
 import type { Scene, Screens, SceneObject } from "./types";
 
 const OBJECT_COLORS: Record<string, string> = {
@@ -20,6 +21,7 @@ interface Props {
   scene: Scene | undefined;
   selectedId: string | null;
   onSelect: (id: string) => void;
+  onObjectMove: (id: string, x: number, y: number) => void;
 }
 
 function ObjectView({
@@ -27,13 +29,13 @@ function ObjectView({
   screenWidth,
   screenHeight,
   selected,
-  onSelect,
+  onPointerDown,
 }: {
   obj: SceneObject;
   screenWidth: number;
   screenHeight: number;
   selected: boolean;
-  onSelect: () => void;
+  onPointerDown: (e: React.PointerEvent) => void;
 }) {
   const [x, y] = obj.position;
   const [w, h] = obj.size ?? [24, 24];
@@ -48,25 +50,49 @@ function ObjectView({
         height: `${(h / screenHeight) * 100}%`,
         background: color,
       }}
-      title={`${obj.id} (${obj.type})`}
-      onClick={(e) => {
-        e.stopPropagation();
-        onSelect();
-      }}
+      title={`${obj.id} (${obj.type}) — ziehe zum Bewegen`}
+      onPointerDown={onPointerDown}
     />
   );
 }
 
-export default function ScreenPreview({ screens, scene, selectedId, onSelect }: Props) {
+export default function ScreenPreview({ screens, scene, selectedId, onSelect, onObjectMove }: Props) {
   const [topW, topH] = screens.top.resolution;
   const [botW, botH] = screens.bottom.resolution;
   const objects = scene?.objects ?? [];
+  const topRef = useRef<HTMLDivElement>(null);
+  const [dragId, setDragId] = useState<string | null>(null);
+
+  function handleObjectPointerDown(e: React.PointerEvent, id: string) {
+    e.stopPropagation();
+    onSelect(id);
+    setDragId(id);
+    (e.target as HTMLElement).setPointerCapture(e.pointerId);
+  }
+
+  function handlePointerMove(e: React.PointerEvent) {
+    if (!dragId || !topRef.current) return;
+    const rect = topRef.current.getBoundingClientRect();
+    const x = ((e.clientX - rect.left) / rect.width) * topW;
+    const y = ((e.clientY - rect.top) / rect.height) * topH;
+    onObjectMove(dragId, Math.max(0, x), Math.max(0, y));
+  }
+
+  function handlePointerUp() {
+    setDragId(null);
+  }
 
   return (
     <div className="screen-previews">
       <div className="screen-block">
         <div className="screen-label">Top Screen — {screens.top.content} ({topW}×{topH})</div>
-        <div className="screen-canvas top" style={{ aspectRatio: `${topW}/${topH}` }}>
+        <div
+          ref={topRef}
+          className="screen-canvas top"
+          style={{ aspectRatio: `${topW}/${topH}` }}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerUp}
+        >
           {objects.map((o) => (
             <ObjectView
               key={o.id}
@@ -74,7 +100,7 @@ export default function ScreenPreview({ screens, scene, selectedId, onSelect }: 
               screenWidth={topW}
               screenHeight={topH}
               selected={o.id === selectedId}
-              onSelect={() => onSelect(o.id)}
+              onPointerDown={(e) => handleObjectPointerDown(e, o.id)}
             />
           ))}
           {objects.length === 0 && <div className="screen-empty">Keine Objekte</div>}

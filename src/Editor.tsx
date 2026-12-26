@@ -84,6 +84,13 @@ export default function Editor({
     }));
   }
 
+  function moveObject(id: string, x: number, y: number) {
+    updateScene((s) => ({
+      ...s,
+      objects: s.objects.map((o) => (o.id === id ? { ...o, position: [x, y] as [number, number] } : o)),
+    }));
+  }
+
   function addScene() {
     const n = present.scenes.length + 1;
     const newScene: Scene = { id: `level_${n}`, name: `Level ${n}`, objects: [] };
@@ -150,7 +157,13 @@ export default function Editor({
         <button onClick={exportData}>Export Runtime-Daten</button>
       </div>
 
-      <ScreenPreview screens={present.screens} scene={scene} selectedId={selectedId} onSelect={setSelectedId} />
+      <ScreenPreview
+        screens={present.screens}
+        scene={scene}
+        selectedId={selectedId}
+        onSelect={setSelectedId}
+        onObjectMove={moveObject}
+      />
 
       <TouchRegionsPanel
         bottom={present.screens.bottom}
