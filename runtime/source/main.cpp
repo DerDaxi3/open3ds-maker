@@ -3,6 +3,7 @@
 #include <citro2d.h>
 
 #include "game.h"
+#include "audio.h"
 
 int main(int argc, char* argv[]) {
     (void)argc;
@@ -11,6 +12,7 @@ int main(int argc, char* argv[]) {
     gfxInitDefault();
     C3D_init(C3D_DEFAULT_CMDBUF_SIZE);
     C2D_init(C2D_DEFAULT_MAX_OBJECTS);
+    audio::init();
 
     Game game;
     game.init();
@@ -52,6 +54,7 @@ int main(int argc, char* argv[]) {
     }
 
     game.shutdown();
+    audio::shutdown();
     C2D_fini();
     C3D_fini();
     gfxExit();

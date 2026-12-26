@@ -1,4 +1,5 @@
 #include "game.h"
+#include "audio.h"
 
 #include <fstream>
 #include <sstream>
@@ -126,7 +127,19 @@ void Game::executeAction(const RuleAction& action) {
     if (action.type == "pause_game") {
         paused = !paused;
     } else if (action.type == "play_sound") {
-        // Audio playback is added in a later phase.
+        // Minimal extraction of {"sound":"name"} from the params JSON.
+        std::string name = "sfx";
+        size_t pos = action.params.find("\"sound\"");
+        if (pos != std::string::npos) {
+            size_t colon = action.params.find(':', pos);
+            size_t q1 = action.params.find('"', colon == std::string::npos ? pos : colon);
+            size_t q2 = q1 == std::string::npos ? std::string::npos : action.params.find('"', q1 + 1);
+            if (q1 != std::string::npos && q2 != std::string::npos) {
+                name = action.params.substr(q1 + 1, q2 - q1 - 1);
+            }
+        }
+        std::string path = std::string("data/sfx_") + name + ".wav";
+        audio::playWav(path.c_str(), false);
     } else if (action.type == "change_scene") {
         // Scene switching is added in a later phase.
     } else if (action.type == "set_variable" || action.type == "increase_variable" ||

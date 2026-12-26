@@ -18,6 +18,17 @@ The C++ runtime for games built with Open3DS Maker. It is compiled with
 - **Touch button** on the bottom screen: toggles pause
 - **Start + Select**: exit
 
+## Audio
+
+The runtime includes a minimal audio system (`source/audio.cpp`, libctru
+ndsp) that plays PCM 16-bit WAV files:
+
+- `data/sfx_<name>.wav` — one-shot sound effect, triggered by a
+  `play_sound` rule action with `{"sound":"<name>"}` params.
+- Background music can be added by playing a looping WAV at startup.
+
+Audio is **not yet compiled or tested** (no devkitPro in the sandbox).
+
 ## Game mechanics
 
 - Gravity and jumping with platform collision (land on top of platforms).
