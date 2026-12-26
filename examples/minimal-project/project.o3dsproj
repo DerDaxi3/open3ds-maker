@@ -1,0 +1,93 @@
+{
+  "format_version": "1.0",
+  "project": {
+    "name": "my-first-game",
+    "display_name": "My First 3DS Game",
+    "author": "Your Name",
+    "version": "1.0.0",
+    "description": "A simple platformer made with Open3DS Maker",
+    "unique_id": "0004000000abcdef00",
+    "product_code": "OTM0"
+  },
+  "cia_metadata": {
+    "icon": "assets/icon.png",
+    "banner": "assets/banner.png",
+    "banner_audio": null,
+    "title_id": "0004000000abcdef00",
+    "logo": null
+  },
+  "screens": {
+    "top": {
+      "resolution": [400, 240],
+      "content": "game_world"
+    },
+    "bottom": {
+      "resolution": [320, 240],
+      "content": "status_menu",
+      "touch_enabled": true,
+      "touch_regions": [
+        {
+          "id": "btn_pause",
+          "rect": [10, 10, 80, 40],
+          "action": "pause"
+        },
+        {
+          "id": "btn_menu",
+          "rect": [10, 60, 80, 40],
+          "action": "toggle_menu"
+        }
+      ]
+    }
+  },
+  "scenes": [
+    {
+      "id": "level_1",
+      "name": "Level 1",
+      "objects": [
+        {
+          "id": "player_start",
+          "type": "player_spawn",
+          "position": [50, 180],
+          "layer": 1
+        },
+        {
+          "id": "platform_1",
+          "type": "platform",
+          "position": [0, 200],
+          "size": [400, 40],
+          "layer": 0
+        },
+        {
+          "id": "coin_1",
+          "type": "collectible",
+          "position": [150, 150],
+          "layer": 1
+        },
+        {
+          "id": "goal_1",
+          "type": "goal",
+          "position": [350, 180],
+          "layer": 1
+        }
+      ]
+    }
+  ],
+  "assets": {
+    "sprites": {
+      "player": "assets/sprites/player.png",
+      "coin": "assets/sprites/coin.png"
+    },
+    "audio": {}
+  },
+  "input": {
+    "move": "circle_pad",
+    "jump": "button_b",
+    "interact": "button_a",
+    "pause": "button_start"
+  },
+  "build": {
+    "outputs": ["cia", "3dsx"],
+    "output_dir": "build/",
+    "default_output": "cia"
+  }
+}
