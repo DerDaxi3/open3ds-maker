@@ -75,6 +75,18 @@ export interface BuildConfig {
   default_output: string;
 }
 
+export interface Action {
+  action: string;
+  params: Record<string, unknown>;
+}
+
+export interface EventRule {
+  id: string;
+  event: string;
+  target: string;
+  actions: Action[];
+}
+
 export interface ProjectFile {
   format_version: string;
   project: ProjectMeta;
@@ -84,6 +96,7 @@ export interface ProjectFile {
   assets: Assets;
   input: InputConfig;
   build: BuildConfig;
+  rules: EventRule[];
 }
 
 export interface ToolchainInfo {

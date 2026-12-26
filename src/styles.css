@@ -498,3 +498,65 @@ button.delete {
   white-space: pre-wrap;
   word-break: break-word;
 }
+
+/* --- rules panel --- */
+.rules-panel {
+  background: #fff;
+  border: 1px solid #e2e2e6;
+  border-radius: 8px;
+  padding: 1rem;
+  margin-bottom: 1rem;
+}
+
+.rules-panel h3 {
+  margin-top: 0;
+  font-size: 1rem;
+}
+
+.rule-list {
+  margin-bottom: 0.75rem;
+}
+
+.rule {
+  display: flex;
+  gap: 0.25rem;
+  margin-bottom: 0.25rem;
+}
+
+.rule.selected .list-item {
+  background: #646cff;
+  color: #fff;
+}
+
+.rule-form,
+.rule-detail {
+  border-top: 1px solid #eee;
+  padding-top: 0.75rem;
+  margin-top: 0.5rem;
+}
+
+.rule-detail h4 {
+  margin: 0 0 0.5rem;
+  font-size: 0.95rem;
+}
+
+.action-list {
+  list-style: none;
+  margin: 0 0 0.75rem;
+  padding: 0;
+}
+
+.action-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.2rem 0;
+  font-size: 0.9rem;
+}
+
+.action-params {
+  margin-left: 0.5rem;
+  font-size: 0.75rem;
+  color: #666;
+}

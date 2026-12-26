@@ -2,6 +2,7 @@ import { useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import ScreenPreview from "./ScreenPreview";
 import TouchRegionsPanel from "./TouchRegionsPanel";
+import RulesPanel from "./RulesPanel";
 import { OBJECT_TYPES } from "./types";
 import type { ProjectFile, Scene, SceneObject } from "./types";
 
@@ -162,6 +163,11 @@ export default function Editor({
             },
           })
         }
+      />
+
+      <RulesPanel
+        rules={present.rules}
+        onChange={(rules) => commit({ ...present, rules })}
       />
 
       <div className="editor-bottom">
