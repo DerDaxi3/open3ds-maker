@@ -1,4 +1,5 @@
 pub mod builder;
+pub mod pipeline;
 pub mod project;
 
 use project::ProjectFile;
@@ -18,6 +19,7 @@ pub fn run() {
             export_runtime_data,
             detect_toolchain,
             validate_build,
+            build_project,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
@@ -116,4 +118,13 @@ fn validate_build(project_path: String) -> Result<builder::BuildValidation, Stri
         .ok_or_else(|| "project path has no parent directory".to_string())?;
     let project = ProjectFile::load(path)?;
     Ok(builder::validate_build(&project, dir))
+}
+
+/// Build a project into CIA and/or 3DSX. `format` is "cia", "3dsx", or
+/// "both". `runtime_dir` is the folder containing the 3DS runtime sources
+/// (with a Makefile). Returns a build report with every step. Does not
+/// install anything on a device.
+#[tauri::command]
+fn build_project(project_path: String, runtime_dir: String, format: String) -> pipeline::BuildReport {
+    pipeline::build_project(Path::new(&project_path), Path::new(&runtime_dir), &format)
 }
