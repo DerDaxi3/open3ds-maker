@@ -33,6 +33,7 @@ function App() {
 
   const [status, setStatus] = useState<Status>(statusOf("idle", ""));
   const [loaded, setLoaded] = useState<LoadedProject | null>(null);
+  const [assetWarnings, setAssetWarnings] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
 
   async function run(action: () => Promise<unknown>, okPrefix: string, okSuffix = "") {
@@ -62,9 +63,16 @@ function App() {
     try {
       const project = await invoke<LoadedProject>("load_project", { path: projectPath });
       setLoaded(project);
+      try {
+        const warnings = await invoke<string[]>("check_project_assets", { path: projectPath });
+        setAssetWarnings(warnings);
+      } catch {
+        setAssetWarnings([]);
+      }
       setStatus(statusOf("success", `Projekt geöffnet und valide: ${project.project.display_name}`));
     } catch (err) {
       setLoaded(null);
+      setAssetWarnings([]);
       setStatus(statusOf("error", String(err)));
     } finally {
       setBusy(false);
@@ -159,6 +167,16 @@ function App() {
               <dt>Format</dt>
               <dd>{loaded.format_version}</dd>
             </dl>
+            {assetWarnings.length > 0 && (
+              <div className="asset-warnings">
+                <h4>Fehlende Assets</h4>
+                <ul>
+                  {assetWarnings.map((w) => (
+                    <li key={w}>{w}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </div>
         )}
       </section>

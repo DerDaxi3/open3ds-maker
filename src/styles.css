@@ -138,3 +138,24 @@ button:disabled {
 .project-info dd {
   margin: 0;
 }
+
+.asset-warnings {
+  margin-top: 0.75rem;
+  padding: 0.5rem 0.75rem;
+  background: #fff8e6;
+  border: 1px solid #ffe08a;
+  border-radius: 4px;
+}
+
+.asset-warnings h4 {
+  margin: 0 0 0.25rem;
+  color: #8a6d00;
+  font-size: 0.9rem;
+}
+
+.asset-warnings ul {
+  margin: 0;
+  padding-left: 1.2rem;
+  font-size: 0.85rem;
+  color: #8a6d00;
+}
