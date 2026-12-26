@@ -12,6 +12,7 @@ pub fn run() {
             load_project,
             save_project,
             validate_project,
+            check_project_assets,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
@@ -48,4 +49,15 @@ fn save_project(path: String, project: ProjectFile) -> Result<(), String> {
 #[tauri::command]
 fn validate_project(path: String) -> Result<(), String> {
     ProjectFile::load(Path::new(&path)).map(|_| ())
+}
+
+/// Check that all asset files referenced by a project exist on disk.
+/// Returns a list of human-readable warnings (empty = all assets present).
+#[tauri::command]
+fn check_project_assets(path: String) -> Result<Vec<String>, String> {
+    let project = ProjectFile::load(Path::new(&path))?;
+    let dir = Path::new(&path)
+        .parent()
+        .ok_or_else(|| "project path has no parent directory".to_string())?;
+    Ok(project.check_assets(dir))
 }

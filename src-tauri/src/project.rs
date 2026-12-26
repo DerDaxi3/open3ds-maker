@@ -316,6 +316,41 @@ impl ProjectFile {
         Ok(project)
     }
 
+    /// Check that referenced asset files exist relative to the project
+    /// directory. Returns human-readable warnings for missing files.
+    /// Assets are warnings (not hard errors) because a project may be
+    /// moved to another machine before assets are copied over.
+    pub fn check_assets(&self, project_dir: &Path) -> Vec<String> {
+        let mut warnings = Vec::new();
+        let mut check = |rel: &str, label: String| {
+            if rel.is_empty() {
+                return;
+            }
+            let p = project_dir.join(rel);
+            if !p.exists() {
+                warnings.push(format!(
+                    "{label} '{rel}' not found (expected at {})",
+                    p.display()
+                ));
+            }
+        };
+        check(&self.cia_metadata.icon, "icon".to_string());
+        check(&self.cia_metadata.banner, "banner".to_string());
+        if let Some(audio) = &self.cia_metadata.banner_audio {
+            check(audio, "banner audio".to_string());
+        }
+        for (name, rel) in &self.assets.sprites {
+            check(rel, format!("sprite '{name}'"));
+        }
+        for (name, rel) in &self.assets.tilesets {
+            check(rel, format!("tileset '{name}'"));
+        }
+        for (name, rel) in &self.assets.audio {
+            check(rel, format!("audio '{name}'"));
+        }
+        warnings
+    }
+
     /// Serialize and save atomically: write to a temp file in the same
     /// directory, then rename over the target. A crash mid-write never
     /// leaves a truncated project file.
@@ -424,6 +459,42 @@ mod tests {
         let path = dir.join("bad.o3dsproj");
         fs::write(&path, "{ not json").unwrap();
         assert!(ProjectFile::load(&path).is_err());
+        fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn check_assets_reports_missing_files() {
+        let dir = std::env::temp_dir().join(format!("o3ds-test-assets-{}", std::process::id()));
+        fs::create_dir_all(dir.join("assets")).unwrap();
+        // Only the icon exists; banner and sprites are missing.
+        fs::write(dir.join("assets/icon.png"), b"png").unwrap();
+
+        let mut p = ProjectFile::new("my-game", "My Game", "Tester");
+        p.assets.sprites.insert(
+            "player".to_string(),
+            "assets/sprites/player.png".to_string(),
+        );
+
+        let warnings = p.check_assets(&dir);
+        assert_eq!(warnings.len(), 2, "expected banner + sprite warnings: {warnings:?}");
+        assert!(warnings.iter().any(|w| w.contains("banner")));
+        assert!(warnings.iter().any(|w| w.contains("player")));
+        assert!(!warnings.iter().any(|w| w.contains("icon")));
+
+        fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn check_assets_no_warnings_when_all_exist() {
+        let dir = std::env::temp_dir().join(format!("o3ds-test-assets-ok-{}", std::process::id()));
+        fs::create_dir_all(dir.join("assets")).unwrap();
+        fs::write(dir.join("assets/icon.png"), b"png").unwrap();
+        fs::write(dir.join("assets/banner.png"), b"png").unwrap();
+
+        let p = ProjectFile::new("my-game", "My Game", "Tester");
+        let warnings = p.check_assets(&dir);
+        assert!(warnings.is_empty(), "expected no warnings: {warnings:?}");
+
         fs::remove_dir_all(&dir).ok();
     }
 
