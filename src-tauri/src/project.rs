@@ -367,6 +367,48 @@ impl ProjectFile {
             .map_err(|e| format!("cannot rename temp file to '{}': {}", path.display(), e))?;
         Ok(())
     }
+
+    /// Export the project as a simple line-based runtime data file that the C++
+    /// runtime can parse without a JSON library.
+    ///
+    /// Format (one record per line, space-separated, `#` starts a comment):
+    ///   format 1
+    ///   screen top <content> <w> <h>
+    ///   screen bottom <content> <w> <h>
+    ///   touch <id> <action> <x> <y> <w> <h>
+    ///   scene <id> <name_with_underscores>
+    ///   object <id> <type> <x> <y> <layer> <w> <h>
+    pub fn export_runtime_data(&self) -> String {
+        let mut out = String::from("# Open3DS Runtime Data\nformat 1\n");
+        let t = &self.screens.top;
+        out.push_str(&format!(
+            "screen top {} {} {}\n",
+            t.content, t.resolution[0], t.resolution[1]
+        ));
+        let b = &self.screens.bottom;
+        out.push_str(&format!(
+            "screen bottom {} {} {}\n",
+            b.content, b.resolution[0], b.resolution[1]
+        ));
+        for r in &b.touch_regions {
+            out.push_str(&format!(
+                "touch {} {} {} {} {} {}\n",
+                r.id, r.action, r.rect[0], r.rect[1], r.rect[2], r.rect[3]
+            ));
+        }
+        for scene in &self.scenes {
+            let scene_name = scene.name.replace(' ', "_");
+            out.push_str(&format!("scene {} {}\n", scene.id, scene_name));
+            for o in &scene.objects {
+                let [w, h] = o.size.unwrap_or([24.0, 24.0]);
+                out.push_str(&format!(
+                    "object {} {} {} {} {} {} {}\n",
+                    o.id, o.object_type, o.position[0], o.position[1], o.layer, w, h
+                ));
+            }
+        }
+        out
+    }
 }
 
 pub const PNG_MAGIC: [u8; 8] = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
@@ -574,6 +616,18 @@ mod tests {
         data.extend_from_slice(&height.to_be_bytes());
         data.extend_from_slice(&[8, 6, 0, 0, 0]); // bit depth, color type, etc.
         data
+    }
+
+    #[test]
+    fn export_runtime_data_contains_expected_records() {
+        let p = ProjectFile::new("my-game", "My Game", "Tester");
+        let data = p.export_runtime_data();
+        assert!(data.contains("format 1"));
+        assert!(data.contains("screen top game_world 400 240"));
+        assert!(data.contains("screen bottom status_menu 320 240"));
+        assert!(data.contains("touch btn_pause pause 10 10 80 40"));
+        assert!(data.contains("scene level_1 Level_1"));
+        assert!(data.contains("object player_start player_spawn 50 180 1 24 24"));
     }
 
     #[test]

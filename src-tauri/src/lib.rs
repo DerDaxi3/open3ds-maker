@@ -14,6 +14,7 @@ pub fn run() {
             validate_project,
             check_project_assets,
             import_sprite,
+            export_runtime_data,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
@@ -76,4 +77,22 @@ fn import_sprite(project_path: String, source_path: String, key: String) -> Resu
     project::import_sprite(&mut project, dir, Path::new(&source_path), &key)?;
     project.save_atomic(path)?;
     Ok(project)
+}
+
+/// Export the project's runtime data to `<project_dir>/runtime-data/project.o3dsdata`.
+/// Returns the path of the written file.
+#[tauri::command]
+fn export_runtime_data(project_path: String) -> Result<String, String> {
+    let path = Path::new(&project_path);
+    let dir = path
+        .parent()
+        .ok_or_else(|| "project path has no parent directory".to_string())?;
+    let project = ProjectFile::load(path)?;
+    let out_dir = dir.join("runtime-data");
+    std::fs::create_dir_all(&out_dir)
+        .map_err(|e| format!("cannot create '{}': {}", out_dir.display(), e))?;
+    let out_path = out_dir.join("project.o3dsdata");
+    std::fs::write(&out_path, project.export_runtime_data())
+        .map_err(|e| format!("cannot write '{}': {}", out_path.display(), e))?;
+    Ok(out_path.to_string_lossy().to_string())
 }

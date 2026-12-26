@@ -100,6 +100,18 @@ export default function Editor({
     }
   }
 
+  async function exportData() {
+    // Save first so the export reflects the current state on disk.
+    try {
+      await invoke("save_project", { path, project: present });
+      onSaved(present);
+      const out = await invoke<string>("export_runtime_data", { projectPath: path });
+      setStatus({ kind: "success", msg: `Runtime-Daten exportiert: ${out}` });
+    } catch (e) {
+      setStatus({ kind: "error", msg: String(e) });
+    }
+  }
+
   return (
     <div className="editor">
       <div className="editor-toolbar">
@@ -134,6 +146,7 @@ export default function Editor({
         <button className="primary" onClick={save}>
           Speichern
         </button>
+        <button onClick={exportData}>Export Runtime-Daten</button>
       </div>
 
       <ScreenPreview screens={present.screens} scene={scene} selectedId={selectedId} onSelect={setSelectedId} />

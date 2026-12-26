@@ -14,6 +14,10 @@ int main(int argc, char* argv[]) {
 
     Game game;
     game.init();
+    // Load exported project data. Falls back to the built-in demo scene if
+    // the file is missing. Path is relative to the runtime working directory;
+    // the build pipeline copies runtime-data/ into runtime/data/.
+    game.loadData("data/project.o3dsdata");
 
     while (aptMainLoop()) {
         gspWaitForVBlank();
