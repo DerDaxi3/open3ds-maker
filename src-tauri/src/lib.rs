@@ -8,6 +8,7 @@ use std::path::Path;
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             use tauri::Manager;
             std::env::set_var("O3M_TOOLCHAIN", app.path().resource_dir()?.join("toolchain"));

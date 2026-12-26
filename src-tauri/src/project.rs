@@ -247,6 +247,14 @@ impl ProjectFile {
                     layer: 1,
                     sprite: None,
                     properties: None,
+                }, SceneObject {
+                    id: "platform_1".to_string(),
+                    object_type: "platform".to_string(),
+                    position: [0.0, 200.0],
+                    size: Some([400.0, 40.0]),
+                    layer: 0,
+                    sprite: None,
+                    properties: None,
                 }],
             }],
             assets: Assets {

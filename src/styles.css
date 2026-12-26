@@ -594,3 +594,12 @@ button.delete {
   padding: 0.25rem 0;
   font-size: 0.9rem;
 }
+
+.status[role="status"] {
+  position: fixed;
+  left: 1rem;
+  right: 1rem;
+  bottom: 1rem;
+  z-index: 20;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+}

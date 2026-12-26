@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { open } from "@tauri-apps/plugin-dialog";
 import Editor from "./Editor";
 import "./styles.css";
 import type { ProjectFile, ToolchainInfo, BuildValidation, BuildReport } from "./types";
@@ -46,21 +47,44 @@ function App() {
   }
 
   async function createProject() {
-    await run(
-      () => invoke<string>("create_project", { name, displayName, author, dir }),
-      "Projekt erstellt",
-    );
+    let created = "";
+    await run(async () => {
+      created = await invoke<string>("create_project", { name, displayName, author, dir });
+      return created;
+    }, "Projekt erstellt");
+    if (created) {
+      setProjectPath(created);
+      await openProject(created);
+    }
   }
 
-  async function openProject() {
+  async function pickFolder() {
+    const picked = await open({ directory: true });
+    if (typeof picked === "string") setDir(picked);
+  }
+
+  async function pickProject() {
+    const picked = await open({ filters: [{ name: "Open3DS-Projekt", extensions: ["o3dsproj"] }] });
+    if (typeof picked === "string") {
+      setProjectPath(picked);
+      await openProject(picked);
+    }
+  }
+
+  async function pickSprite() {
+    const picked = await open({ filters: [{ name: "PNG-Bild", extensions: ["png"] }] });
+    if (typeof picked === "string") setImportSource(picked);
+  }
+
+  async function openProject(path: string = projectPath) {
     setBusy(true);
     setStatus(idle);
     try {
-      const p = await invoke<ProjectFile>("load_project", { path: projectPath });
+      const p = await invoke<ProjectFile>("load_project", { path });
       setProject(p);
-      setLoadedPath(projectPath);
+      setLoadedPath(path);
       try {
-        const warnings = await invoke<string[]>("check_project_assets", { path: projectPath });
+        const warnings = await invoke<string[]>("check_project_assets", { path });
         setAssetWarnings(warnings);
       } catch {
         setAssetWarnings([]);
@@ -179,7 +203,7 @@ function App() {
             <div className="form-grid">
               <label>
                 Projektname (kebab-case)
-                <input value={name} onChange={(e) => setName(e.currentTarget.value)} placeholder="my-first-game" />
+                <input value={name} autoCapitalize="off" autoCorrect="off" onChange={(e) => setName(e.currentTarget.value.toLowerCase().replace(/ /g, "-"))} placeholder="my-first-game" />
               </label>
               <label>
                 Anzeigename
@@ -196,6 +220,7 @@ function App() {
               <label>
                 Zielordner
                 <input value={dir} onChange={(e) => setDir(e.currentTarget.value)} placeholder="/path/to/projects" />
+<button type="button" onClick={pickFolder}>Ordner wählen …</button>
               </label>
             </div>
             <button onClick={createProject} disabled={busy}>
@@ -213,10 +238,11 @@ function App() {
                   onChange={(e) => setProjectPath(e.currentTarget.value)}
                   placeholder="/path/to/project.o3dsproj"
                 />
+<button type="button" onClick={pickProject}>Projektdatei wählen …</button>
               </label>
             </div>
             <div className="row">
-              <button onClick={openProject} disabled={busy}>
+              <button onClick={() => openProject()} disabled={busy}>
                 Projekt öffnen
               </button>
               <button onClick={validateProject} disabled={busy}>
@@ -266,6 +292,7 @@ function App() {
                     onChange={(e) => setImportSource(e.currentTarget.value)}
                     placeholder="/path/to/sprite.png"
                   />
+<button type="button" onClick={pickSprite}>PNG wählen …</button>
                 </label>
                 <label>
                   Sprite-Key
