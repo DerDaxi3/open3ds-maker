@@ -7,12 +7,23 @@ The C++ runtime for games built with Open3DS Maker. It is compiled with
 
 - Initializes **both 3DS screens** as separate render targets:
   - **Top screen** (`GFX_TOP`): main game world
-  - **Bottom screen** (`GFX_BOTTOM`): menu / status / touch button
-- Reads **touchscreen input** (`hidTouchRead`) and maps it to game actions.
-- Currently demonstrates one touch button on the bottom screen
-  (rectangle at 10,10 80×40) that **toggles pause**; the player marker on the
-  top screen greys out while paused.
-- Exits on **Start + Select**.
+  - **Bottom screen** (`GFX_BOTTOM`): menu / status / touch buttons
+- Loads exported project data (`data/project.o3dsdata`) and renders the
+  placed objects: platforms, collectibles, goal, player spawn.
+
+## Controls
+
+- **Move**: D-pad or Circle Pad (left/right)
+- **Jump**: A or B (when on the ground)
+- **Touch button** on the bottom screen: toggles pause
+- **Start + Select**: exit
+
+## Game mechanics
+
+- Gravity and jumping with platform collision (land on top of platforms).
+- Collectibles are collected on overlap (shown as segments in the bottom
+  status bar).
+- Reaching the goal marks the level as won (screen tint).
 
 ## Building
 

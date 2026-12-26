@@ -27,6 +27,10 @@ int main(int argc, char* argv[]) {
         // Start or Select exits the runtime.
         if (keysDown & (KEY_START | KEY_SELECT)) break;
 
+        u32 keysHeld = hidKeysHeld();
+        circlePosition circle;
+        hidCirclePadRead(&circle);
+
         bool touched = false;
         int touchX = 0;
         int touchY = 0;
@@ -38,7 +42,7 @@ int main(int argc, char* argv[]) {
             touchY = touch.py;
         }
 
-        game.update(touched, touchX, touchY, keysDown);
+        game.update(keysHeld, circle.dx, touched, touchX, touchY);
 
         C3D_FrameBegin(C3D_FRAME_SYNCDRAW);
         game.render();

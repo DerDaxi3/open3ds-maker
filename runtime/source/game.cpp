@@ -4,7 +4,6 @@
 #include <sstream>
 
 void Game::init() {
-    // Create a render target bound to each physical screen.
     top = C2D_CreateScreenTarget(GFX_TOP, GFX_LEFT);
     bottom = C2D_CreateScreenTarget(GFX_BOTTOM, GFX_LEFT);
     C2D_Prepare();
@@ -17,22 +16,18 @@ void Game::shutdown() {
     bottom = nullptr;
 }
 
-static u32 colorForType(const std::string& type) {
-    if (type == "player_spawn" || type == "sprite") return C2D_Color32f(0.3f, 0.79f, 0.94f, 1.0f);
-    if (type == "platform") return C2D_Color32f(0.55f, 0.6f, 0.68f, 1.0f);
-    if (type == "obstacle") return C2D_Color32f(0.42f, 0.45f, 0.5f, 1.0f);
-    if (type == "enemy_spawn") return C2D_Color32f(0.97f, 0.15f, 0.52f, 1.0f);
-    if (type == "collectible") return C2D_Color32f(1.0f, 0.82f, 0.4f, 1.0f);
-    if (type == "goal") return C2D_Color32f(0.02f, 0.84f, 0.62f, 1.0f);
-    if (type == "collision_area") return C2D_Color32f(0.7f, 0.7f, 0.7f, 0.4f);
-    return C2D_Color32f(0.68f, 0.71f, 0.74f, 1.0f);
+bool Game::overlaps(float ax, float ay, float aw, float ah,
+                    float bx, float by, float bw, float bh) {
+    return ax < bx + bw && ax + aw > bx && ay < by + bh && ay + ah > by;
 }
 
 bool Game::loadData(const char* path) {
     std::ifstream in(path);
     if (!in) return false;
 
-    objects.clear();
+    platforms.clear();
+    collectibles.clear();
+    goals.clear();
     touchBindings.clear();
 
     std::string line;
@@ -46,40 +41,122 @@ bool Game::loadData(const char* path) {
             std::string which;
             ss >> which;
             if (which == "top") {
-                ss >> topContent >> topW >> topH;
+                std::string content;
+                ss >> content >> topW >> topH;
             } else if (which == "bottom") {
-                ss >> bottomContent >> bottomW >> bottomH;
+                std::string content;
+                ss >> content >> bottomW >> bottomH;
             }
         } else if (tag == "touch") {
             TouchBinding t;
             ss >> t.id >> t.action >> t.x >> t.y >> t.w >> t.h;
             touchBindings.push_back(t);
-        } else if (tag == "scene") {
-            std::string id, name;
-            ss >> id >> name; // scene header; objects follow as their own records
         } else if (tag == "object") {
             RuntimeObject o;
             ss >> o.id >> o.type >> o.x >> o.y >> o.layer >> o.w >> o.h;
-            objects.push_back(o);
+            if (o.type == "platform" || o.type == "obstacle") {
+                platforms.push_back(o);
+            } else if (o.type == "collectible") {
+                Collectible c;
+                c.x = o.x;
+                c.y = o.y;
+                c.w = o.w > 0 ? o.w : 16;
+                c.h = o.h > 0 ? o.h : 16;
+                collectibles.push_back(c);
+            } else if (o.type == "goal") {
+                goals.push_back(o);
+            } else if (o.type == "player_spawn") {
+                player.x = o.x;
+                player.y = o.y - player.h; // spawn sits on top of this point
+            }
         }
-        // "format" and unknown records are ignored for forward compatibility.
+        // "scene", "format" and unknown records are ignored.
     }
+    loaded = true;
     return true;
 }
 
-void Game::update(bool touched, int touchX, int touchY, u32 keysDown) {
-    (void)keysDown;
-    if (!touched) return;
+void Game::updatePlayer(u32 keysHeld, int circleDX) {
+    if (player.won || paused) return;
 
+    // Horizontal movement: D-pad or circle pad.
+    int move = 0;
+    if (keysHeld & KEY_LEFT || circleDX < -40) move -= 1;
+    if (keysHeld & KEY_RIGHT || circleDX > 40) move += 1;
+    player.vx = (float)move * MOVE_SPEED;
+    player.x += player.vx;
+    if (player.x < 0) player.x = 0;
+    if (player.x + player.w > (float)topW) player.x = (float)topW - player.w;
+
+    // Jump.
+    if ((keysHeld & (KEY_A | KEY_B)) && player.onGround) {
+        player.vy = -JUMP_VELOCITY;
+        player.onGround = false;
+    }
+
+    // Gravity.
+    player.vy += GRAVITY;
+    if (player.vy > MAX_FALL) player.vy = MAX_FALL;
+    float prevBottom = player.y + player.h;
+    player.y += player.vy;
+
+    // Land on platforms (only when falling onto their top).
+    player.onGround = false;
+    float playerBottom = player.y + player.h;
+    for (const auto& p : platforms) {
+        bool horizontal = player.x + player.w > p.x && player.x < p.x + p.w;
+        bool crossingTop = player.vy >= 0 && playerBottom >= p.y && prevBottom <= p.y + 4;
+        if (horizontal && crossingTop) {
+            player.y = p.y - player.h;
+            player.vy = 0;
+            player.onGround = true;
+            playerBottom = player.y + player.h;
+        }
+    }
+
+    // Floor at the bottom of the top screen.
+    if (player.y + player.h >= (float)topH) {
+        player.y = (float)topH - player.h;
+        player.vy = 0;
+        player.onGround = true;
+    }
+
+    // Collectibles.
+    for (auto& c : collectibles) {
+        if (!c.collected &&
+            overlaps(player.x, player.y, player.w, player.h, c.x, c.y, c.w, c.h)) {
+            c.collected = true;
+            player.collected++;
+        }
+    }
+
+    // Goal.
+    for (const auto& g : goals) {
+        if (overlaps(player.x, player.y, player.w, player.h, g.x, g.y, g.w, g.h)) {
+            player.won = true;
+        }
+    }
+}
+
+void Game::update(u32 keysHeld, int circleDX, bool touched, int touchX, int touchY) {
+    updatePlayer(keysHeld, circleDX);
+
+    if (!touched) return;
     for (const auto& t : touchBindings) {
         if (touchX >= t.x && touchX <= t.x + t.w && touchY >= t.y && touchY <= t.y + t.h) {
             if (t.action == "pause") {
                 paused = !paused;
                 toggleCount++;
             }
-            // Other actions (toggle_menu, etc.) are added in later phases.
         }
     }
+}
+
+static u32 colorForType(const std::string& type) {
+    if (type == "platform") return C2D_Color32f(0.55f, 0.6f, 0.68f, 1.0f);
+    if (type == "obstacle") return C2D_Color32f(0.42f, 0.45f, 0.5f, 1.0f);
+    if (type == "goal") return C2D_Color32f(0.02f, 0.84f, 0.62f, 1.0f);
+    return C2D_Color32f(0.68f, 0.71f, 0.74f, 1.0f);
 }
 
 void Game::render() {
@@ -87,19 +164,30 @@ void Game::render() {
     C2D_TargetClear(top, C2D_Color32f(0.05f, 0.08f, 0.15f, 1.0f));
     C2D_SceneBegin(top);
 
-    if (objects.empty()) {
+    if (!loaded) {
         // Demo fallback when no data file was loaded.
         C2D_DrawRectSolid(0, 200, 0, 400, 40, C2D_Color32f(0.55f, 0.6f, 0.68f, 1.0f));
+        C2D_DrawRectSolid((int)player.x, (int)player.y, 0, (int)player.w, (int)player.h,
+                          C2D_Color32f(0.3f, 0.79f, 0.94f, 1.0f));
+    } else {
+        for (const auto& p : platforms) {
+            C2D_DrawRectSolid((int)p.x, (int)p.y, 0, (int)p.w, (int)p.h, colorForType(p.type));
+        }
+        for (const auto& c : collectibles) {
+            if (!c.collected) {
+                C2D_DrawRectSolid((int)c.x, (int)c.y, 0, (int)c.w, (int)c.h,
+                                  C2D_Color32f(1.0f, 0.82f, 0.4f, 1.0f));
+            }
+        }
+        for (const auto& g : goals) {
+            C2D_DrawRectSolid((int)g.x, (int)g.y, 0, (int)g.w, (int)g.h, colorForType(g.type));
+        }
         u32 playerColor = paused ? C2D_Color32f(0.5f, 0.5f, 0.5f, 1.0f)
                                  : C2D_Color32f(0.3f, 0.79f, 0.94f, 1.0f);
-        C2D_DrawRectSolid(50, 180, 0, 24, 24, playerColor);
-    } else {
-        for (const auto& o : objects) {
-            u32 color = colorForType(o.type);
-            if (o.type == "player_spawn" && paused) {
-                color = C2D_Color32f(0.5f, 0.5f, 0.5f, 1.0f);
-            }
-            C2D_DrawRectSolid((int)o.x, (int)o.y, 0, (int)o.w, (int)o.h, color);
+        C2D_DrawRectSolid((int)player.x, (int)player.y, 0, (int)player.w, (int)player.h,
+                          playerColor);
+        if (player.won) {
+            C2D_DrawRectSolid(0, 0, 0, topW, topH, C2D_Color32f(0.02f, 0.5f, 0.3f, 0.35f));
         }
     }
 
@@ -108,7 +196,6 @@ void Game::render() {
     C2D_SceneBegin(bottom);
 
     if (touchBindings.empty()) {
-        // Demo fallback touch button.
         u32 btnColor = paused ? C2D_Color32f(1.0f, 0.82f, 0.4f, 1.0f)
                               : C2D_Color32f(0.97f, 0.15f, 0.52f, 1.0f);
         C2D_DrawRectSolid(10, 10, 0, 80, 40, btnColor);
@@ -122,6 +209,14 @@ void Game::render() {
         }
     }
 
-    // Status bar at the bottom of the lower screen.
+    // Status bar: collected count and pause state (as colored segments).
     C2D_DrawRectSolid(0, bottomH - 20, 0, bottomW, 20, C2D_Color32f(0.2f, 0.2f, 0.3f, 1.0f));
+    int segs = player.collected > 5 ? 5 : player.collected;
+    for (int i = 0; i < segs; i++) {
+        C2D_DrawRectSolid(6 + i * 14, bottomH - 16, 0, 10, 12,
+                          C2D_Color32f(1.0f, 0.82f, 0.4f, 1.0f));
+    }
+    if (player.won) {
+        C2D_DrawRectSolid(0, 0, 0, bottomW, bottomH, C2D_Color32f(0.02f, 0.5f, 0.3f, 0.4f));
+    }
 }

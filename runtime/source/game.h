@@ -18,8 +18,28 @@ struct TouchBinding {
     int x = 0, y = 0, w = 0, h = 0;
 };
 
+struct Collectible {
+    float x = 0, y = 0, w = 16, h = 16;
+    bool collected = false;
+};
+
+struct Player {
+    float x = 50, y = 180;
+    float vx = 0, vy = 0;
+    float w = 24, h = 24;
+    bool onGround = false;
+    bool won = false;
+    int collected = 0;
+};
+
+// Physics tuning (pixels per frame at 60 FPS).
+static const float MOVE_SPEED = 2.2f;
+static const float GRAVITY = 0.45f;
+static const float JUMP_VELOCITY = 8.2f;
+static const float MAX_FALL = 12.0f;
+
 // The game runtime. Owns both screen render targets, the exported project
-// data, and the game state.
+// data, the player, and the game state.
 // Top screen: main game world. Bottom screen: menu / status / touch buttons.
 class Game {
 public:
@@ -30,26 +50,34 @@ public:
     // Returns false if the file cannot be read (demo fallback is used).
     bool loadData(const char* path);
 
-    // Called once per frame. `touched` is true on the frame the touchscreen
-    // was pressed; touchX/touchY are bottom-screen pixel coordinates.
-    void update(bool touched, int touchX, int touchY, u32 keysDown);
+    // Called once per frame.
+    //  - keysHeld: currently held buttons (hidKeysHeld)
+    //  - circleDX: circle pad X (-255..255)
+    //  - touched/touchX/touchY: touchscreen press on this frame
+    void update(u32 keysHeld, int circleDX, bool touched, int touchX, int touchY);
 
     // Draws one frame to both screens. Call between C3D_FrameBegin/End.
     void render();
 
     bool isPaused() const { return paused; }
-    bool hasData() const { return !objects.empty(); }
+    bool hasData() const { return loaded; }
 
 private:
     C3D_RenderTarget* top = nullptr;
     C3D_RenderTarget* bottom = nullptr;
     bool paused = false;
+    bool loaded = false;
     int toggleCount = 0;
 
-    std::vector<RuntimeObject> objects;
+    Player player;
+    std::vector<RuntimeObject> platforms;
+    std::vector<Collectible> collectibles;
+    std::vector<RuntimeObject> goals;
     std::vector<TouchBinding> touchBindings;
     int topW = 400, topH = 240;
     int bottomW = 320, bottomH = 240;
-    std::string topContent = "game_world";
-    std::string bottomContent = "status_menu";
+
+    void updatePlayer(u32 keysHeld, int circleDX);
+    static bool overlaps(float ax, float ay, float aw, float ah,
+                          float bx, float by, float bw, float bh);
 };
