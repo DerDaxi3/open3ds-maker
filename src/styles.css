@@ -374,3 +374,39 @@ button.delete {
   color: #888;
   font-size: 0.9rem;
 }
+
+/* --- touch regions panel --- */
+.touch-panel {
+  background: #fff;
+  border: 1px solid #e2e2e6;
+  border-radius: 8px;
+  padding: 1rem;
+  margin-bottom: 1rem;
+}
+
+.touch-panel h3 {
+  margin-top: 0;
+  font-size: 1rem;
+}
+
+.touch-list {
+  list-style: none;
+  margin: 0 0 0.75rem;
+  padding: 0;
+}
+
+.touch-list li {
+  display: flex;
+  gap: 0.25rem;
+  margin-bottom: 0.25rem;
+}
+
+.touch-list li.selected .list-item {
+  background: #646cff;
+  color: #fff;
+}
+
+.touch-form {
+  border-top: 1px solid #eee;
+  padding-top: 0.75rem;
+}

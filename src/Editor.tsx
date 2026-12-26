@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import ScreenPreview from "./ScreenPreview";
+import TouchRegionsPanel from "./TouchRegionsPanel";
 import { OBJECT_TYPES } from "./types";
 import type { ProjectFile, Scene, SceneObject } from "./types";
 
@@ -136,6 +137,19 @@ export default function Editor({
       </div>
 
       <ScreenPreview screens={present.screens} scene={scene} selectedId={selectedId} onSelect={setSelectedId} />
+
+      <TouchRegionsPanel
+        bottom={present.screens.bottom}
+        onChange={(regions) =>
+          commit({
+            ...present,
+            screens: {
+              ...present.screens,
+              bottom: { ...present.screens.bottom, touch_regions: regions },
+            },
+          })
+        }
+      />
 
       <div className="editor-bottom">
         <div className="object-list">
