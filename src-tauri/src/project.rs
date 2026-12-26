@@ -369,6 +369,61 @@ impl ProjectFile {
     }
 }
 
+pub const PNG_MAGIC: [u8; 8] = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
+
+/// Validate an asset key: only safe characters, no path traversal.
+fn sanitize_asset_key(key: &str) -> Result<String, String> {
+    if key.is_empty()
+        || key.contains("..")
+        || !key
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_' || c == '.')
+    {
+        return Err(format!("invalid asset key '{key}'"));
+    }
+    Ok(key.to_string())
+}
+
+/// Read PNG dimensions from the IHDR chunk. Returns (width, height).
+pub fn png_dimensions(data: &[u8]) -> Result<(u32, u32), String> {
+    if data.len() < 24 || data[..8] != PNG_MAGIC {
+        return Err("not a PNG file (bad magic bytes)".to_string());
+    }
+    if &data[12..16] != b"IHDR" {
+        return Err("PNG missing IHDR chunk".to_string());
+    }
+    let w = u32::from_be_bytes([data[16], data[17], data[18], data[19]]);
+    let h = u32::from_be_bytes([data[20], data[21], data[22], data[23]]);
+    Ok((w, h))
+}
+
+/// Import a PNG sprite into the project: validates the file, copies it into
+/// `assets/sprites/`, and registers it in `assets.sprites` under `key`.
+/// Returns a human-readable summary. The caller is responsible for saving.
+pub fn import_sprite(
+    project: &mut ProjectFile,
+    project_dir: &Path,
+    source: &Path,
+    key: &str,
+) -> Result<String, String> {
+    let key = sanitize_asset_key(key)?;
+    let data = fs::read(source)
+        .map_err(|e| format!("cannot read '{}': {}", source.display(), e))?;
+    let (w, h) = png_dimensions(&data)?;
+
+    let sprites_dir = project_dir.join("assets/sprites");
+    fs::create_dir_all(&sprites_dir)
+        .map_err(|e| format!("cannot create '{}': {}", sprites_dir.display(), e))?;
+    let file_name = format!("{key}.png");
+    let target = sprites_dir.join(&file_name);
+    fs::write(&target, &data)
+        .map_err(|e| format!("cannot write '{}': {}", target.display(), e))?;
+
+    let rel = format!("assets/sprites/{file_name}");
+    project.assets.sprites.insert(key.clone(), rel.clone());
+    Ok(format!("'{key}' imported ({w}x{h}) -> {rel}"))
+}
+
 /// Generate a unique 16-hex-char title ID based on the current time.
 /// Homebrew title IDs conventionally start with 0004000000.
 pub fn generate_title_id() -> String {
@@ -509,6 +564,66 @@ mod tests {
         assert!(warnings.is_empty(), "expected no warnings: {warnings:?}");
 
         fs::remove_dir_all(&dir).ok();
+    }
+
+    fn fake_png(width: u32, height: u32) -> Vec<u8> {
+        let mut data = PNG_MAGIC.to_vec();
+        data.extend_from_slice(&13u32.to_be_bytes()); // IHDR length
+        data.extend_from_slice(b"IHDR");
+        data.extend_from_slice(&width.to_be_bytes());
+        data.extend_from_slice(&height.to_be_bytes());
+        data.extend_from_slice(&[8, 6, 0, 0, 0]); // bit depth, color type, etc.
+        data
+    }
+
+    #[test]
+    fn png_dimensions_reads_ihdr() {
+        let data = fake_png(32, 48);
+        assert_eq!(png_dimensions(&data).unwrap(), (32, 48));
+    }
+
+    #[test]
+    fn png_dimensions_rejects_non_png() {
+        assert!(png_dimensions(b"hello world, not a png").is_err());
+    }
+
+    #[test]
+    fn import_sprite_copies_and_registers() {
+        let dir = std::env::temp_dir().join(format!("o3ds-test-import-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let source = dir.join("source.png");
+        fs::write(&source, fake_png(32, 32)).unwrap();
+
+        let mut p = ProjectFile::new("my-game", "My Game", "Tester");
+        let msg = import_sprite(&mut p, &dir, &source, "player").unwrap();
+        assert!(msg.contains("32x32"), "unexpected message: {msg}");
+        assert_eq!(p.assets.sprites.get("player").unwrap(), "assets/sprites/player.png");
+        assert!(dir.join("assets/sprites/player.png").exists());
+
+        fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn import_sprite_rejects_non_png() {
+        let dir = std::env::temp_dir().join(format!("o3ds-test-import-bad-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let source = dir.join("not.png");
+        fs::write(&source, b"this is not a png").unwrap();
+
+        let mut p = ProjectFile::new("my-game", "My Game", "Tester");
+        assert!(import_sprite(&mut p, &dir, &source, "player").is_err());
+
+        fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn import_sprite_rejects_path_traversal_key() {
+        let dir = std::env::temp_dir();
+        let source = dir.join("fake.png");
+        fs::write(&source, fake_png(8, 8)).unwrap();
+        let mut p = ProjectFile::new("my-game", "My Game", "Tester");
+        assert!(import_sprite(&mut p, &dir, &source, "../evil").is_err());
+        fs::remove_file(&source).ok();
     }
 
     #[test]

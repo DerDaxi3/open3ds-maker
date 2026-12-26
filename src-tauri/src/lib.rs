@@ -13,6 +13,7 @@ pub fn run() {
             save_project,
             validate_project,
             check_project_assets,
+            import_sprite,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
@@ -60,4 +61,19 @@ fn check_project_assets(path: String) -> Result<Vec<String>, String> {
         .parent()
         .ok_or_else(|| "project path has no parent directory".to_string())?;
     Ok(project.check_assets(dir))
+}
+
+/// Import a PNG sprite into a project: validates the PNG, copies it into the
+/// project's assets/sprites folder, registers it, and saves the project.
+/// Returns the updated project.
+#[tauri::command]
+fn import_sprite(project_path: String, source_path: String, key: String) -> Result<ProjectFile, String> {
+    let path = Path::new(&project_path);
+    let dir = path
+        .parent()
+        .ok_or_else(|| "project path has no parent directory".to_string())?;
+    let mut project = ProjectFile::load(path)?;
+    project::import_sprite(&mut project, dir, Path::new(&source_path), &key)?;
+    project.save_atomic(path)?;
+    Ok(project)
 }

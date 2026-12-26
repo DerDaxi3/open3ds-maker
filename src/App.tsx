@@ -23,6 +23,8 @@ function App() {
   const [assetWarnings, setAssetWarnings] = useState<string[]>([]);
   const [tab, setTab] = useState<"projects" | "editor">("projects");
   const [busy, setBusy] = useState(false);
+  const [importSource, setImportSource] = useState("");
+  const [importKey, setImportKey] = useState("");
 
   async function run(action: () => Promise<unknown>, okPrefix: string) {
     setBusy(true);
@@ -73,6 +75,26 @@ function App() {
       () => invoke<null>("validate_project", { path: projectPath }),
       "Validierung erfolgreich",
     );
+  }
+
+  async function importSprite() {
+    setBusy(true);
+    setStatus(idle);
+    try {
+      const updated = await invoke<ProjectFile>("import_sprite", {
+        projectPath: loadedPath,
+        sourcePath: importSource,
+        key: importKey,
+      });
+      setProject(updated);
+      setStatus({ kind: "success", message: `Sprite '${importKey}' importiert` });
+      setImportSource("");
+      setImportKey("");
+    } catch (err) {
+      setStatus({ kind: "error", message: String(err) });
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
@@ -178,6 +200,38 @@ function App() {
               </div>
             )}
           </section>
+
+          {project && (
+            <section className="panel">
+              <h2>Sprite importieren (PNG)</h2>
+              <div className="form-grid">
+                <label>
+                  Quell-PNG-Datei
+                  <input
+                    value={importSource}
+                    onChange={(e) => setImportSource(e.currentTarget.value)}
+                    placeholder="/path/to/sprite.png"
+                  />
+                </label>
+                <label>
+                  Sprite-Key
+                  <input
+                    value={importKey}
+                    onChange={(e) => setImportKey(e.currentTarget.value)}
+                    placeholder="player"
+                  />
+                </label>
+              </div>
+              <button onClick={importSprite} disabled={busy || !importSource || !importKey}>
+                Importieren
+              </button>
+              {Object.keys(project.assets.sprites).length > 0 && (
+                <p className="hint">
+                  Importierte Sprites: {Object.keys(project.assets.sprites).join(", ")}
+                </p>
+              )}
+            </section>
+          )}
 
           {status.kind !== "idle" && (
             <div className={`status ${status.kind}`} role="status">
