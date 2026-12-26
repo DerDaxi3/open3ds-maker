@@ -239,6 +239,31 @@ fn report_early(
     }
 }
 
+/// Copy user-provided C/C++ sources into the runtime's source folder so the
+/// devkitARM makefile (which wildcards source/*.*) compiles them together
+/// with the runtime. Returns the list of staged file paths.
+fn stage_user_sources(project: &ProjectFile, project_dir: &Path, runtime_dir: &Path) -> Result<Vec<String>, String> {
+    let src_dir = runtime_dir.join("source");
+    std::fs::create_dir_all(&src_dir)
+        .map_err(|e| format!("cannot create '{}': {}", src_dir.display(), e))?;
+    let mut staged = Vec::new();
+    for source in &project.sources {
+        let from = project_dir.join(&source.path);
+        let data = std::fs::read(&from)
+            .map_err(|e| format!("cannot read user source '{}': {}", source.path, e))?;
+        let file_name = Path::new(&source.path)
+            .file_name()
+            .ok_or_else(|| format!("invalid source path '{}'", source.path))?
+            .to_string_lossy()
+            .to_string();
+        let to = src_dir.join(&file_name);
+        std::fs::write(&to, data)
+            .map_err(|e| format!("cannot write '{}': {}", to.display(), e))?;
+        staged.push(to.to_string_lossy().to_string());
+    }
+    Ok(staged)
+}
+
 /// Build a project into CIA and/or 3DSX. Returns a report describing every
 /// step. Does not install anything on a device.
 pub fn build_project(project_path: &Path, runtime_dir: &Path, format: &str) -> BuildReport {
@@ -327,6 +352,27 @@ pub fn build_project(project_path: &Path, runtime_dir: &Path, format: &str) -> B
         success: true,
         output: data_out.to_string_lossy().to_string(),
     });
+
+    // Stage user-provided C/C++ sources into the runtime source folder.
+    if !project.sources.is_empty() {
+        match stage_user_sources(&project, project_dir, runtime_dir) {
+            Ok(staged) => steps.push(BuildStep {
+                name: "stage user sources".to_string(),
+                command: None,
+                success: true,
+                output: staged.join(", "),
+            }),
+            Err(e) => {
+                steps.push(BuildStep {
+                    name: "stage user sources".to_string(),
+                    command: None,
+                    success: false,
+                    output: e,
+                });
+                return report_early(project_name, title_id, format, toolchain, steps);
+            }
+        }
+    }
 
     // Compile the runtime (produces .elf and .3dsx via devkitARM make).
     let make = make_command(runtime_dir);
@@ -578,6 +624,30 @@ mod tests {
         assert!(rsf.contains("0004000000abcdef"));
         assert!(rsf.contains("OTM0"));
         assert!(rsf.contains("[AccessDesc]"));
+    }
+
+    #[test]
+    fn stage_user_sources_copies_files() {
+        let base = std::env::temp_dir().join(format!("o3ds-stage-{}", std::process::id()));
+        let project_dir = base.join("proj");
+        let runtime_dir = base.join("runtime");
+        std::fs::create_dir_all(project_dir.join("src")).unwrap();
+        std::fs::create_dir_all(&runtime_dir).unwrap();
+        std::fs::write(project_dir.join("src/my_code.c"), b"int helper(void){return 1;}").unwrap();
+
+        let mut p = ProjectFile::new("my-game", "My Game", "Tester");
+        p.sources.push(crate::project::SourceFile {
+            path: "src/my_code.c".to_string(),
+            language: "c".to_string(),
+        });
+
+        let staged = stage_user_sources(&p, &project_dir, &runtime_dir).unwrap();
+        assert_eq!(staged.len(), 1);
+        assert!(runtime_dir.join("source/my_code.c").exists());
+        let content = std::fs::read_to_string(runtime_dir.join("source/my_code.c")).unwrap();
+        assert!(content.contains("helper"));
+
+        std::fs::remove_dir_all(&base).ok();
     }
 
     #[test]
