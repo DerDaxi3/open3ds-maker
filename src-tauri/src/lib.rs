@@ -8,6 +8,11 @@ use std::path::Path;
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .setup(|app| {
+            use tauri::Manager;
+            std::env::set_var("O3M_TOOLCHAIN", app.path().resource_dir()?.join("toolchain"));
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             greet,
             create_project,
@@ -37,6 +42,17 @@ fn create_project(name: String, display_name: String, author: String, dir: Strin
     let project = ProjectFile::new(&name, &display_name, &author);
     let path = Path::new(&dir).join(format!("{}.o3dsproj", project.project.name));
     project.save_atomic(&path)?;
+    // Standard-Icon und -Banner mitgeben, damit sofort gebaut werden kann.
+    if let Some(tools) = std::env::var_os("O3M_TOOLCHAIN") {
+        let assets = Path::new(&dir).join("assets");
+        std::fs::create_dir_all(&assets).map_err(|e| e.to_string())?;
+        for file in ["icon.png", "banner.png"] {
+            let to = assets.join(file);
+            if !to.exists() {
+                std::fs::copy(Path::new(&tools).join(file), to).map_err(|e| e.to_string())?;
+            }
+        }
+    }
     Ok(path.to_string_lossy().to_string())
 }
 

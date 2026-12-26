@@ -563,15 +563,13 @@ pub fn import_sprite(
     Ok(format!("'{key}' imported ({w}x{h}) -> {rel}"))
 }
 
-/// Generate a unique 16-hex-char title ID based on the current time.
-/// Homebrew title IDs conventionally start with 0004000000.
+/// Titel-ID mit Unique ID im Homebrew-Bereich 0xF0000-0xF7FFF.
 pub fn generate_title_id() -> String {
-    let nanos = std::time::SystemTime::now()
+    let micros = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_nanos())
+        .map(|d| d.as_micros())
         .unwrap_or(0);
-    let unique = (nanos & 0xFFFFFFFFFFFF) as u64;
-    format!("0004000000{:06X}", unique % 0x1000000)
+    format!("00040000{:06X}00", 0xF0000 | (micros & 0x7FFF) as u32)
 }
 
 #[cfg(test)]
@@ -588,7 +586,7 @@ mod tests {
     fn generated_title_id_has_valid_format() {
         let id = generate_title_id();
         assert!(is_hex_id(&id), "generated id '{}' must be 16 hex chars", id);
-        assert!(id.starts_with("0004000000"));
+        assert!(id.starts_with("000400000F"));
     }
 
     #[test]

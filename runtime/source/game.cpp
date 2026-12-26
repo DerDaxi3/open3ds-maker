@@ -20,8 +20,8 @@ void Game::init() {
 }
 
 void Game::shutdown() {
-    if (top) C3D_RenderTargetFree(top);
-    if (bottom) C3D_RenderTargetFree(bottom);
+    if (top) C3D_RenderTargetDelete(top);
+    if (bottom) C3D_RenderTargetDelete(bottom);
     top = nullptr;
     bottom = nullptr;
 }
@@ -138,7 +138,7 @@ void Game::executeAction(const RuleAction& action) {
                 name = action.params.substr(q1 + 1, q2 - q1 - 1);
             }
         }
-        std::string path = std::string("data/sfx_") + name + ".wav";
+        std::string path = std::string("romfs:/sfx_") + name + ".wav";
         audio::playWav(path.c_str(), false);
     } else if (action.type == "change_scene") {
         // Scene switching is added in a later phase.

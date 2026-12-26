@@ -10,8 +10,9 @@ int main(int argc, char* argv[]) {
     (void)argv;
 
     gfxInitDefault();
-    C3D_init(C3D_DEFAULT_CMDBUF_SIZE);
-    C2D_init(C2D_DEFAULT_MAX_OBJECTS);
+    C3D_Init(C3D_DEFAULT_CMDBUF_SIZE);
+    C2D_Init(C2D_DEFAULT_MAX_OBJECTS);
+    romfsInit();
     audio::init();
 
     Game game;
@@ -19,26 +20,28 @@ int main(int argc, char* argv[]) {
     // Load exported project data. Falls back to the built-in demo scene if
     // the file is missing. Path is relative to the runtime working directory;
     // the build pipeline copies runtime-data/ into runtime/data/.
-    game.loadData("data/project.o3dsdata");
-    game.loadRules("data/rules.o3dsdata");
+    game.loadData("romfs:/project.o3dsdata");
+    game.loadRules("romfs:/rules.o3dsdata");
     game.fireEvent("level_start", "");
 
     while (aptMainLoop()) {
         gspWaitForVBlank();
         hidScanInput();
 
-        u32 keysDown = hidKeysDown();
-        // Start or Select exits the runtime.
-        if (keysDown & (KEY_START | KEY_SELECT)) break;
+        u32 kDown = hidKeysDown();
+        // Start pausiert, Start + Select beendet.
+        u32 both = KEY_START | KEY_SELECT;
+        if ((hidKeysHeld() & both) == both) break;
+        if (kDown & KEY_START) game.togglePause();
 
-        u32 keysHeld = hidKeysHeld();
+        u32 kHeld = hidKeysHeld();
         circlePosition circle;
-        hidCirclePadRead(&circle);
+        hidCircleRead(&circle);
 
         bool touched = false;
         int touchX = 0;
         int touchY = 0;
-        if (keysDown & KEY_TOUCH) {
+        if (kDown & KEY_TOUCH) {
             touchPosition touch;
             hidTouchRead(&touch);
             touched = true;
@@ -46,7 +49,7 @@ int main(int argc, char* argv[]) {
             touchY = touch.py;
         }
 
-        game.update(keysHeld, circle.dx, touched, touchX, touchY);
+        game.update(kHeld, circle.dx, touched, touchX, touchY);
 
         C3D_FrameBegin(C3D_FRAME_SYNCDRAW);
         game.render();
@@ -55,8 +58,9 @@ int main(int argc, char* argv[]) {
 
     game.shutdown();
     audio::shutdown();
-    C2D_fini();
-    C3D_fini();
+    C2D_Fini();
+    C3D_Fini();
+    romfsExit();
     gfxExit();
     return 0;
 }

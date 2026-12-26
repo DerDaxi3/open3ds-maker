@@ -80,6 +80,7 @@ public:
     // Draws one frame to both screens. Call between C3D_FrameBegin/End.
     void render();
 
+    void togglePause() { paused = !paused; }
     bool isPaused() const { return paused; }
     bool hasData() const { return loaded; }
 

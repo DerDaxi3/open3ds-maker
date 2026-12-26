@@ -6,14 +6,14 @@
     "author": "Your Name",
     "version": "1.0.0",
     "description": "A simple platformer made with Open3DS Maker",
-    "unique_id": "0004000000abcdef",
+    "unique_id": "000400000F3D5000",
     "product_code": "OTM0"
   },
   "cia_metadata": {
     "icon": "assets/icon.png",
     "banner": "assets/banner.png",
     "banner_audio": null,
-    "title_id": "0004000000abcdef",
+    "title_id": "000400000F3D5000",
     "logo": null
   },
   "screens": {

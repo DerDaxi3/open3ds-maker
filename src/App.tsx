@@ -27,7 +27,7 @@ function App() {
   const [importKey, setImportKey] = useState("");
   const [toolchain, setToolchain] = useState<ToolchainInfo | null>(null);
   const [buildValidation, setBuildValidation] = useState<BuildValidation | null>(null);
-  const [runtimeDir, setRuntimeDir] = useState("");
+  const runtimeDir = "bundled";
   const [buildFormat, setBuildFormat] = useState<"cia" | "3dsx" | "both">("cia");
   const [buildReport, setBuildReport] = useState<BuildReport | null>(null);
 
@@ -357,14 +357,6 @@ function App() {
                 <h3>Bauen</h3>
                 <div className="form-grid">
                   <label>
-                    Runtime-Ordner (mit Makefile)
-                    <input
-                      value={runtimeDir}
-                      onChange={(e) => setRuntimeDir(e.currentTarget.value)}
-                      placeholder="/path/to/open3ds-maker/runtime"
-                    />
-                  </label>
-                  <label>
                     Ausgabeformat
                     <select
                       value={buildFormat}
@@ -380,7 +372,7 @@ function App() {
                   {buildFormat === "cia" ? "CIA bauen" : buildFormat === "3dsx" ? "3DSX bauen" : "CIA + 3DSX bauen"}
                 </button>
                 <p className="hint">
-                  Der Build kompiliert und paketiert lokal. Es wird nichts auf einem 3DS installiert.
+                  Der Build paketiert lokal. Es wird nichts auf einem 3DS installiert.
                 </p>
               </div>
             )}

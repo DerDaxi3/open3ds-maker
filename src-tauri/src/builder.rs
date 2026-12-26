@@ -10,7 +10,7 @@ use crate::project::ProjectFile;
 
 /// Tools the CIA/3DSX build pipeline needs. `makerom` may live outside
 /// devkitPro (Project_CTR); detection also checks PATH.
-const REQUIRED_TOOLS: &[&str] = &["3dsxtool", "makerom", "bannertool", "mkromfs3ds", "smdhtool"];
+const REQUIRED_TOOLS: &[&str] = &["3dsxtool", "makerom", "bannertool", "runtime.elf", "app.rsf"];
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
 pub struct ToolchainInfo {
@@ -40,80 +40,21 @@ impl BuildValidation {
     }
 }
 
-fn find_in_dirs(tool: &str, dirs: &[PathBuf]) -> Option<PathBuf> {
-    for dir in dirs {
-        for name in [tool.to_string(), format!("{tool}.exe")] {
-            let candidate = dir.join(&name);
-            if candidate.is_file() {
-                return Some(candidate);
-            }
-        }
-    }
-    // Last resort: look on PATH.
-    if let Ok(path_var) = std::env::var("PATH") {
-        let path_dirs: Vec<PathBuf> = std::env::split_paths(&path_var).collect();
-        for name in [tool.to_string(), format!("{tool}.exe")] {
-            let candidate = find_in_dirs_no_path(&name, &path_dirs);
-            if candidate.is_some() {
-                return candidate;
-            }
-        }
-    }
-    None
-}
-
-fn find_in_dirs_no_path(name: &str, dirs: &[PathBuf]) -> Option<PathBuf> {
-    for dir in dirs {
-        let candidate = dir.join(name);
-        if candidate.is_file() {
-            return Some(candidate);
-        }
-    }
-    None
-}
-
-/// Detect the devkitPro toolchain: DEVKITPRO/DEVKITARM environment variables
-/// (with /opt/devkitpro fallback) and the required build tools.
+/// Findet die mitgelieferten Werkzeuge (Ordner aus O3M_TOOLCHAIN).
 pub fn detect_toolchain() -> ToolchainInfo {
-    let devkitpro = std::env::var_os("DEVKITPRO")
+    let dir = std::env::var_os("O3M_TOOLCHAIN")
         .map(PathBuf::from)
-        .filter(|p| p.is_dir())
-        .or_else(|| {
-            let p = PathBuf::from("/opt/devkitpro");
-            p.is_dir().then_some(p)
-        });
-
-    let devkitarm = std::env::var_os("DEVKITARM")
-        .map(PathBuf::from)
-        .filter(|p| p.is_dir())
-        .or_else(|| devkitpro.as_ref().and_then(|d| {
-            let p = d.join("devkitARM");
-            p.is_dir().then_some(p)
-        }));
-
-    let mut search_dirs: Vec<PathBuf> = Vec::new();
-    if let Some(ref d) = devkitpro {
-        search_dirs.push(d.join("tools/bin"));
-    }
-    if let Some(ref d) = devkitarm {
-        search_dirs.push(d.join("bin"));
-    }
-
-    let mut tools = Vec::new();
-    let mut missing = Vec::new();
+        .unwrap_or_else(|| PathBuf::from("toolchain"));
+    let (mut tools, mut missing) = (Vec::new(), Vec::new());
     for tool in REQUIRED_TOOLS {
-        match find_in_dirs(tool, &search_dirs) {
-            Some(path) => tools.push((tool.to_string(), path.to_string_lossy().to_string())),
+        let found = [dir.join(tool), dir.join(format!("{tool}.exe"))].into_iter().find(|p| p.is_file());
+        match found {
+            Some(p) => tools.push((tool.to_string(), p.to_string_lossy().to_string())),
             None => missing.push(tool.to_string()),
         }
     }
-
-    ToolchainInfo {
-        devkitpro: devkitpro.map(|p| p.to_string_lossy().to_string()),
-        devkitarm: devkitarm.map(|p| p.to_string_lossy().to_string()),
-        tools,
-        missing,
-    }
+    let found = dir.is_dir().then(|| dir.to_string_lossy().to_string());
+    ToolchainInfo { devkitpro: found.clone(), devkitarm: found, tools, missing }
 }
 
 /// Validate that a project is ready to be built into CIA/3DSX.
