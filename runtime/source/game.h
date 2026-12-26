@@ -13,6 +13,12 @@ struct RuntimeObject {
     int layer = 0;
 };
 
+struct Enemy {
+    std::string id;
+    float x = 0, y = 0, w = 24, h = 24;
+    float startX = 0, dir = 1;
+};
+
 struct TouchBinding {
     std::string id;
     std::string action;
@@ -95,6 +101,14 @@ private:
     std::vector<RuntimeObject> platforms;
     std::vector<Collectible> collectibles;
     std::vector<RuntimeObject> goals;
+    std::vector<RuntimeObject> decor;
+    std::vector<Enemy> enemies;
+    std::map<std::string, std::string> spriteKeys; // object id -> sprite
+    std::string playerId;
+    float spawnX = 50, spawnY = 180;
+
+    void updateEnemies();
+    void drawObject(const std::string& id, float x, float y, float w, float h, u32 color);
     std::vector<TouchBinding> touchBindings;
     std::vector<Rule> rules;
     std::map<std::string, int> variables;

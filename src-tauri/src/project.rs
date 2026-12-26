@@ -510,6 +510,9 @@ impl ProjectFile {
                     "object {} {} {} {} {} {} {}\n",
                     o.id, o.object_type, o.position[0], o.position[1], o.layer, w, h
                 ));
+                if let Some(key) = &o.sprite {
+                    out.push_str(&format!("sprite {} {}\n", o.id, key));
+                }
             }
         }
         out

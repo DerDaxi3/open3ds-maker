@@ -18,22 +18,38 @@
   },
   "screens": {
     "top": {
-      "resolution": [400, 240],
+      "resolution": [
+        400,
+        240
+      ],
       "content": "game_world"
     },
     "bottom": {
-      "resolution": [320, 240],
+      "resolution": [
+        320,
+        240
+      ],
       "content": "status_menu",
       "touch_enabled": true,
       "touch_regions": [
         {
           "id": "btn_pause",
-          "rect": [10, 10, 80, 40],
+          "rect": [
+            10,
+            10,
+            80,
+            40
+          ],
           "action": "pause"
         },
         {
           "id": "btn_menu",
-          "rect": [10, 60, 80, 40],
+          "rect": [
+            10,
+            60,
+            80,
+            40
+          ],
           "action": "toggle_menu"
         }
       ]
@@ -47,27 +63,57 @@
         {
           "id": "player_start",
           "type": "player_spawn",
-          "position": [50, 180],
-          "layer": 1
+          "position": [
+            50,
+            180
+          ],
+          "layer": 1,
+          "sprite": "player"
         },
         {
           "id": "platform_1",
           "type": "platform",
-          "position": [0, 200],
-          "size": [400, 40],
+          "position": [
+            0,
+            200
+          ],
+          "size": [
+            400,
+            40
+          ],
           "layer": 0
         },
         {
           "id": "coin_1",
           "type": "collectible",
-          "position": [150, 150],
-          "layer": 1
+          "position": [
+            150,
+            150
+          ],
+          "layer": 1,
+          "sprite": "coin"
         },
         {
           "id": "goal_1",
           "type": "goal",
-          "position": [350, 180],
+          "position": [
+            350,
+            180
+          ],
           "layer": 1
+        },
+        {
+          "id": "enemy_1",
+          "type": "enemy_spawn",
+          "position": [
+            230,
+            176
+          ],
+          "size": [
+            24,
+            24
+          ],
+          "layer": 0
         }
       ]
     }
@@ -86,7 +132,10 @@
     "pause": "button_start"
   },
   "build": {
-    "outputs": ["cia", "3dsx"],
+    "outputs": [
+      "cia",
+      "3dsx"
+    ],
     "output_dir": "build/",
     "default_output": "cia"
   }

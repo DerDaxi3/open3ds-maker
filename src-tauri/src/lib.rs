@@ -1,6 +1,7 @@
 pub mod builder;
 pub mod pipeline;
 pub mod project;
+pub mod texture;
 
 use project::ProjectFile;
 use std::path::Path;

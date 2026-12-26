@@ -1,4 +1,5 @@
 #include "game.h"
+#include "sprites.h"
 #include "audio.h"
 
 #include <fstream>
@@ -20,6 +21,7 @@ void Game::init() {
 }
 
 void Game::shutdown() {
+    sprites::freeAll();
     if (top) C3D_RenderTargetDelete(top);
     if (bottom) C3D_RenderTargetDelete(bottom);
     top = nullptr;
@@ -38,6 +40,9 @@ bool Game::loadData(const char* path) {
     platforms.clear();
     collectibles.clear();
     goals.clear();
+    decor.clear();
+    enemies.clear();
+    spriteKeys.clear();
     touchBindings.clear();
 
     std::string line;
@@ -61,6 +66,10 @@ bool Game::loadData(const char* path) {
             TouchBinding t;
             ss >> t.id >> t.action >> t.x >> t.y >> t.w >> t.h;
             touchBindings.push_back(t);
+        } else if (tag == "sprite") {
+            std::string id, key;
+            ss >> id >> key;
+            spriteKeys[id] = key;
         } else if (tag == "object") {
             RuntimeObject o;
             ss >> o.id >> o.type >> o.x >> o.y >> o.layer >> o.w >> o.h;
@@ -79,6 +88,19 @@ bool Game::loadData(const char* path) {
             } else if (o.type == "player_spawn") {
                 player.x = o.x;
                 player.y = o.y - player.h; // spawn sits on top of this point
+                playerId = o.id;
+                spawnX = player.x;
+                spawnY = player.y;
+            } else if (o.type == "enemy_spawn") {
+                Enemy e;
+                e.id = o.id;
+                e.x = e.startX = o.x;
+                e.y = o.y;
+                e.w = o.w;
+                e.h = o.h;
+                enemies.push_back(e);
+            } else if (o.type == "sprite") {
+                decor.push_back(o);
             }
         }
         // "scene", "format" and unknown records are ignored.
@@ -223,8 +245,30 @@ void Game::updatePlayer(u32 keysHeld, int circleDX) {
     }
 }
 
+// Gegner laufen 80 Pixel hin und her; Berührung setzt die Figur zurück.
+void Game::updateEnemies() {
+    if (player.won || paused) return;
+    for (auto& e : enemies) {
+        e.x += e.dir;
+        if (e.x >= e.startX + 80) e.dir = -1;
+        if (e.x <= e.startX) e.dir = 1;
+        if (overlaps(player.x, player.y, player.w, player.h, e.x, e.y, e.w, e.h)) {
+            player.x = spawnX;
+            player.y = spawnY;
+            player.vy = 0;
+        }
+    }
+}
+
+void Game::drawObject(const std::string& id, float x, float y, float w, float h, u32 color) {
+    auto it = spriteKeys.find(id);
+    if (it != spriteKeys.end() && sprites::draw(it->second, (int)x, (int)y, w, h)) return;
+    C2D_DrawRectSolid((int)x, (int)y, 0, (int)w, (int)h, color);
+}
+
 void Game::update(u32 keysHeld, int circleDX, bool touched, int touchX, int touchY) {
     updatePlayer(keysHeld, circleDX);
+    updateEnemies();
     if (user_update) user_update();
 
     if (!touched) return;
@@ -256,22 +300,26 @@ void Game::render() {
         C2D_DrawRectSolid((int)player.x, (int)player.y, 0, (int)player.w, (int)player.h,
                           C2D_Color32f(0.3f, 0.79f, 0.94f, 1.0f));
     } else {
+        for (const auto& d : decor) {
+            drawObject(d.id, d.x, d.y, d.w, d.h, C2D_Color32f(0.3f, 0.3f, 0.4f, 1.0f));
+        }
         for (const auto& p : platforms) {
-            C2D_DrawRectSolid((int)p.x, (int)p.y, 0, (int)p.w, (int)p.h, colorForType(p.type));
+            drawObject(p.id, p.x, p.y, p.w, p.h, colorForType(p.type));
         }
         for (const auto& c : collectibles) {
             if (!c.collected) {
-                C2D_DrawRectSolid((int)c.x, (int)c.y, 0, (int)c.w, (int)c.h,
-                                  C2D_Color32f(1.0f, 0.82f, 0.4f, 1.0f));
+                drawObject(c.id, c.x, c.y, c.w, c.h, C2D_Color32f(1.0f, 0.82f, 0.4f, 1.0f));
             }
         }
         for (const auto& g : goals) {
-            C2D_DrawRectSolid((int)g.x, (int)g.y, 0, (int)g.w, (int)g.h, colorForType(g.type));
+            drawObject(g.id, g.x, g.y, g.w, g.h, colorForType(g.type));
         }
         u32 playerColor = paused ? C2D_Color32f(0.5f, 0.5f, 0.5f, 1.0f)
                                  : C2D_Color32f(0.3f, 0.79f, 0.94f, 1.0f);
-        C2D_DrawRectSolid((int)player.x, (int)player.y, 0, (int)player.w, (int)player.h,
-                          playerColor);
+        for (const auto& e : enemies) {
+            drawObject(e.id, e.x, e.y, e.w, e.h, C2D_Color32f(0.9f, 0.25f, 0.3f, 1.0f));
+        }
+        drawObject(playerId, player.x, player.y, player.w, player.h, playerColor);
         if (player.won) {
             C2D_DrawRectSolid(0, 0, 0, topW, topH, C2D_Color32f(0.02f, 0.5f, 0.3f, 0.35f));
         }

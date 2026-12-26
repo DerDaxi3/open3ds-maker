@@ -249,6 +249,18 @@ export default function Editor({
                   onChange={(e) => updateSelected({ layer: Number(e.currentTarget.value) })}
                 />
               </label>
+              <label>
+                Sprite
+                <select
+                  value={selected.sprite ?? ""}
+                  onChange={(e) => updateSelected({ sprite: e.currentTarget.value || undefined })}
+                >
+                  <option value="">(Rechteck)</option>
+                  {Object.keys(present.assets.sprites).map((key) => (
+                    <option key={key} value={key}>{key}</option>
+                  ))}
+                </select>
+              </label>
             </div>
           ) : (
             <p className="hint">Objekt in der Liste oder im Top-Screen auswählen.</p>

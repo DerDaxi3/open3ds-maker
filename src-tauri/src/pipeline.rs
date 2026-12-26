@@ -130,6 +130,22 @@ fn package(
         io(&from, fs::copy(&from, romfs.join(format!("sfx_{key}.wav"))))?;
     }
 
+    for (key, path) in &p.assets.sprites {
+        let from = dir.join(path);
+        if !from.is_file() {
+            steps.push(BuildStep {
+                name: format!("Sprite '{key}' fehlt, es wird ein Rechteck gezeichnet"),
+                command: None,
+                success: true,
+                output: text(&from),
+            });
+            continue;
+        }
+        let data = io(&from, fs::read(&from))?;
+        let texture = crate::texture::encode(&data).map_err(|e| format!("Sprite '{key}': {e}"))?;
+        io(&romfs, fs::write(romfs.join(format!("sprite_{key}.bin")), texture))?;
+    }
+
     let elf = text(&tools.join("runtime.elf"));
     let smdh = text(&out.join("icon.smdh"));
     let name = &p.project.name;
