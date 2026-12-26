@@ -2,7 +2,7 @@ import { useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import Editor from "./Editor";
 import "./styles.css";
-import type { ProjectFile, ToolchainInfo, BuildValidation } from "./types";
+import type { ProjectFile, ToolchainInfo, BuildValidation, BuildReport } from "./types";
 
 type Status = { kind: "idle" | "success" | "error"; message: string };
 const idle: Status = { kind: "idle", message: "" };
@@ -27,6 +27,9 @@ function App() {
   const [importKey, setImportKey] = useState("");
   const [toolchain, setToolchain] = useState<ToolchainInfo | null>(null);
   const [buildValidation, setBuildValidation] = useState<BuildValidation | null>(null);
+  const [runtimeDir, setRuntimeDir] = useState("");
+  const [buildFormat, setBuildFormat] = useState<"cia" | "3dsx" | "both">("cia");
+  const [buildReport, setBuildReport] = useState<BuildReport | null>(null);
 
   async function run(action: () => Promise<unknown>, okPrefix: string) {
     setBusy(true);
@@ -97,6 +100,30 @@ function App() {
     try {
       const result = await invoke<BuildValidation>("validate_build", { projectPath: loadedPath });
       setBuildValidation(result);
+    } catch (err) {
+      setStatus({ kind: "error", message: String(err) });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function build() {
+    if (!loadedPath || !runtimeDir) return;
+    setBusy(true);
+    setBuildReport(null);
+    setStatus(idle);
+    try {
+      const report = await invoke<BuildReport>("build_project", {
+        projectPath: loadedPath,
+        runtimeDir,
+        format: buildFormat,
+      });
+      setBuildReport(report);
+      setStatus(
+        report.success
+          ? { kind: "success", message: `Build erfolgreich: ${report.outputs.join(", ")}` }
+          : { kind: "error", message: "Build fehlgeschlagen — siehe Protokoll" },
+      );
     } catch (err) {
       setStatus({ kind: "error", message: String(err) });
     } finally {
@@ -322,6 +349,71 @@ function App() {
                     </ul>
                   </div>
                 )}
+              </div>
+            )}
+
+            {project && (
+              <div className="build-controls">
+                <h3>Bauen</h3>
+                <div className="form-grid">
+                  <label>
+                    Runtime-Ordner (mit Makefile)
+                    <input
+                      value={runtimeDir}
+                      onChange={(e) => setRuntimeDir(e.currentTarget.value)}
+                      placeholder="/path/to/open3ds-maker/runtime"
+                    />
+                  </label>
+                  <label>
+                    Ausgabeformat
+                    <select
+                      value={buildFormat}
+                      onChange={(e) => setBuildFormat(e.currentTarget.value as typeof buildFormat)}
+                    >
+                      <option value="cia">CIA (Standard)</option>
+                      <option value="3dsx">3DSX</option>
+                      <option value="both">CIA + 3DSX</option>
+                    </select>
+                  </label>
+                </div>
+                <button className="primary" onClick={build} disabled={busy || !runtimeDir}>
+                  {buildFormat === "cia" ? "CIA bauen" : buildFormat === "3dsx" ? "3DSX bauen" : "CIA + 3DSX bauen"}
+                </button>
+                <p className="hint">
+                  Der Build kompiliert und paketiert lokal. Es wird nichts auf einem 3DS installiert.
+                </p>
+              </div>
+            )}
+
+            {buildReport && (
+              <div className="build-report">
+                <h3>Build-Protokoll</h3>
+                <ul className="build-steps">
+                  {buildReport.steps.map((step, i) => (
+                    <li key={i} className={step.success ? "step-ok" : "step-fail"}>
+                      {step.success ? "✓" : "✗"} {step.name}
+                      {step.command && <code className="step-cmd">{step.command}</code>}
+                    </li>
+                  ))}
+                </ul>
+                {buildReport.outputs.length > 0 && (
+                  <p className="status success">
+                    Dateien: {buildReport.outputs.join(", ")}
+                  </p>
+                )}
+                <details>
+                  <summary> Vollständiges Log</summary>
+                  <pre className="build-log">
+                    {buildReport.steps
+                      .map((s) => {
+                        let text = `[${s.success ? "OK" : "FAIL"}] ${s.name}\n`;
+                        if (s.command) text += `  $ ${s.command}\n`;
+                        if (s.output) text += `  ${s.output}\n`;
+                        return text;
+                      })
+                      .join("")}
+                  </pre>
+                </details>
               </div>
             )}
           </section>

@@ -98,6 +98,23 @@ export interface BuildValidation {
   warnings: string[];
 }
 
+export interface BuildStep {
+  name: string;
+  command: string | null;
+  success: boolean;
+  output: string;
+}
+
+export interface BuildReport {
+  project: string;
+  title_id: string;
+  format: string;
+  toolchain: ToolchainInfo;
+  steps: BuildStep[];
+  success: boolean;
+  outputs: string[];
+}
+
 export const OBJECT_TYPES = [
   "player_spawn",
   "platform",

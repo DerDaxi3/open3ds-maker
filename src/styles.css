@@ -438,3 +438,63 @@ button.delete {
 .build-validation .status ul {
   margin-top: 0.35rem;
 }
+
+/* --- build controls & report --- */
+.build-controls {
+  margin-top: 1rem;
+  border-top: 1px solid #eee;
+  padding-top: 0.75rem;
+}
+
+.build-controls h3 {
+  margin: 0 0 0.5rem;
+  font-size: 1rem;
+}
+
+.build-report {
+  margin-top: 1rem;
+}
+
+.build-report h3 {
+  font-size: 1rem;
+}
+
+.build-steps {
+  list-style: none;
+  margin: 0 0 0.75rem;
+  padding: 0;
+}
+
+.build-steps li {
+  padding: 0.2rem 0;
+  font-size: 0.9rem;
+}
+
+.step-ok {
+  color: #1a7f37;
+}
+
+.step-fail {
+  color: #b42318;
+}
+
+.step-cmd {
+  display: block;
+  font-size: 0.75rem;
+  color: #666;
+  margin-left: 1.2rem;
+  word-break: break-all;
+}
+
+.build-log {
+  background: #1e1e1e;
+  color: #d4d4d4;
+  padding: 0.75rem;
+  border-radius: 4px;
+  font-size: 0.78rem;
+  overflow-x: auto;
+  max-height: 320px;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
