@@ -1,3 +1,4 @@
+pub mod builder;
 pub mod project;
 
 use project::ProjectFile;
@@ -15,6 +16,8 @@ pub fn run() {
             check_project_assets,
             import_sprite,
             export_runtime_data,
+            detect_toolchain,
+            validate_build,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
@@ -95,4 +98,22 @@ fn export_runtime_data(project_path: String) -> Result<String, String> {
     std::fs::write(&out_path, project.export_runtime_data())
         .map_err(|e| format!("cannot write '{}': {}", out_path.display(), e))?;
     Ok(out_path.to_string_lossy().to_string())
+}
+
+/// Detect the devkitPro toolchain and required build tools.
+#[tauri::command]
+fn detect_toolchain() -> builder::ToolchainInfo {
+    builder::detect_toolchain()
+}
+
+/// Validate whether a project is ready to be built (CIA metadata, screens,
+/// touch config, required asset files). Returns errors and warnings.
+#[tauri::command]
+fn validate_build(project_path: String) -> Result<builder::BuildValidation, String> {
+    let path = Path::new(&project_path);
+    let dir = path
+        .parent()
+        .ok_or_else(|| "project path has no parent directory".to_string())?;
+    let project = ProjectFile::load(path)?;
+    Ok(builder::validate_build(&project, dir))
 }
