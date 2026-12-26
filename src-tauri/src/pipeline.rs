@@ -148,6 +148,10 @@ pub struct BuildReport {
     pub steps: Vec<BuildStep>,
     pub success: bool,
     pub outputs: Vec<String>,
+    /// Unix timestamp (seconds) of the build.
+    pub timestamp: u64,
+    /// (file name, sha256 hex) for each produced output file.
+    pub checksums: Vec<(String, String)>,
 }
 
 impl BuildReport {
@@ -201,6 +205,20 @@ pub fn run_command(cmd: &BuildCommand) -> Result<String, String> {
 // Orchestration
 // ---------------------------------------------------------------------------
 
+fn now_secs() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0)
+}
+
+/// Compute the SHA-256 hex digest of a file.
+pub fn sha256_file(path: &Path) -> Result<String, String> {
+    use sha2::{Digest, Sha256};
+    let data = std::fs::read(path).map_err(|e| format!("cannot read '{}': {}", path.display(), e))?;
+    Ok(format!("{:x}", Sha256::digest(&data)))
+}
+
 fn report_early(
     project_name: String,
     title_id: String,
@@ -216,6 +234,8 @@ fn report_early(
         steps,
         success: false,
         outputs: Vec::new(),
+        timestamp: now_secs(),
+        checksums: Vec::new(),
     }
 }
 
@@ -437,7 +457,20 @@ pub fn build_project(project_path: &Path, runtime_dir: &Path, format: &str) -> B
         }
     }
 
-    BuildReport {
+    // Compute SHA-256 checksums for the produced output files.
+    let mut checksums: Vec<(String, String)> = Vec::new();
+    for out in &outputs {
+        let p = Path::new(out);
+        if let Ok(hash) = sha256_file(p) {
+            let name = p
+                .file_name()
+                .map(|n| n.to_string_lossy().to_string())
+                .unwrap_or_else(|| out.clone());
+            checksums.push((name, hash));
+        }
+    }
+
+    let report = BuildReport {
         project: project_name,
         title_id,
         format: format.to_string(),
@@ -445,7 +478,16 @@ pub fn build_project(project_path: &Path, runtime_dir: &Path, format: &str) -> B
         steps,
         success: true,
         outputs,
+        timestamp: now_secs(),
+        checksums,
+    };
+
+    // Persist the build report as JSON next to the outputs.
+    if let Ok(json) = serde_json::to_string_pretty(&report) {
+        let _ = std::fs::write(build_dir.join("build-report.json"), json);
     }
+
+    report
 }
 
 // ---------------------------------------------------------------------------
@@ -536,6 +578,21 @@ mod tests {
         assert!(rsf.contains("0004000000abcdef"));
         assert!(rsf.contains("OTM0"));
         assert!(rsf.contains("[AccessDesc]"));
+    }
+
+    #[test]
+    fn sha256_file_known_vector() {
+        // SHA-256("abc") is a well-known test vector.
+        let dir = std::env::temp_dir().join(format!("o3ds-sha-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("abc.txt");
+        std::fs::write(&file, b"abc").unwrap();
+        let hash = sha256_file(&file).unwrap();
+        assert_eq!(
+            hash,
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        );
+        std::fs::remove_dir_all(&dir).ok();
     }
 
     #[test]
