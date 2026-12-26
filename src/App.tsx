@@ -1,25 +1,11 @@
 import { useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import Editor from "./Editor";
 import "./styles.css";
-
-interface ProjectMeta {
-  name: string;
-  display_name: string;
-  author: string;
-  version: string;
-  unique_id: string;
-}
-
-interface LoadedProject {
-  format_version: string;
-  project: ProjectMeta;
-}
+import type { ProjectFile } from "./types";
 
 type Status = { kind: "idle" | "success" | "error"; message: string };
-
-function statusOf(kind: Status["kind"], message: string): Status {
-  return { kind, message };
-}
+const idle: Status = { kind: "idle", message: "" };
 
 function App() {
   // New project form
@@ -31,20 +17,22 @@ function App() {
   // Open / validate
   const [projectPath, setProjectPath] = useState("");
 
-  const [status, setStatus] = useState<Status>(statusOf("idle", ""));
-  const [loaded, setLoaded] = useState<LoadedProject | null>(null);
+  const [status, setStatus] = useState<Status>(idle);
+  const [project, setProject] = useState<ProjectFile | null>(null);
+  const [loadedPath, setLoadedPath] = useState("");
   const [assetWarnings, setAssetWarnings] = useState<string[]>([]);
+  const [tab, setTab] = useState<"projects" | "editor">("projects");
   const [busy, setBusy] = useState(false);
 
-  async function run(action: () => Promise<unknown>, okPrefix: string, okSuffix = "") {
+  async function run(action: () => Promise<unknown>, okPrefix: string) {
     setBusy(true);
-    setStatus(statusOf("idle", ""));
+    setStatus(idle);
     try {
       const result = await action();
       const detail = result == null ? "" : `: ${String(result)}`;
-      setStatus(statusOf("success", `${okPrefix}${detail}${okSuffix}`));
+      setStatus({ kind: "success", message: `${okPrefix}${detail}` });
     } catch (err) {
-      setStatus(statusOf("error", String(err)));
+      setStatus({ kind: "error", message: String(err) });
     } finally {
       setBusy(false);
     }
@@ -59,21 +47,22 @@ function App() {
 
   async function openProject() {
     setBusy(true);
-    setStatus(statusOf("idle", ""));
+    setStatus(idle);
     try {
-      const project = await invoke<LoadedProject>("load_project", { path: projectPath });
-      setLoaded(project);
+      const p = await invoke<ProjectFile>("load_project", { path: projectPath });
+      setProject(p);
+      setLoadedPath(projectPath);
       try {
         const warnings = await invoke<string[]>("check_project_assets", { path: projectPath });
         setAssetWarnings(warnings);
       } catch {
         setAssetWarnings([]);
       }
-      setStatus(statusOf("success", `Projekt geöffnet und valide: ${project.project.display_name}`));
+      setStatus({ kind: "success", message: `Projekt geöffnet: ${p.project.display_name}` });
     } catch (err) {
-      setLoaded(null);
+      setProject(null);
       setAssetWarnings([]);
-      setStatus(statusOf("error", String(err)));
+      setStatus({ kind: "error", message: String(err) });
     } finally {
       setBusy(false);
     }
@@ -87,104 +76,119 @@ function App() {
   }
 
   return (
-    <main className="container">
+    <main className="container wide">
       <h1>Open3DS Maker</h1>
       <p className="subtitle">
         Game builder for Nintendo 3DS homebrew — CIA output, dual-screen and touch support.
       </p>
 
-      <section className="panel">
-        <h2>Neues Projekt anlegen</h2>
-        <div className="form-grid">
-          <label>
-            Projektname (kebab-case)
-            <input
-              value={name}
-              onChange={(e) => setName(e.currentTarget.value)}
-              placeholder="my-first-game"
-            />
-          </label>
-          <label>
-            Anzeigename
-            <input
-              value={displayName}
-              onChange={(e) => setDisplayName(e.currentTarget.value)}
-              placeholder="My First 3DS Game"
-            />
-          </label>
-          <label>
-            Autor
-            <input
-              value={author}
-              onChange={(e) => setAuthor(e.currentTarget.value)}
-              placeholder="Your Name"
-            />
-          </label>
-          <label>
-            Zielordner
-            <input
-              value={dir}
-              onChange={(e) => setDir(e.currentTarget.value)}
-              placeholder="/path/to/projects"
-            />
-          </label>
-        </div>
-        <button onClick={createProject} disabled={busy}>
-          Projekt erstellen
+      <div className="tabs">
+        <button className={tab === "projects" ? "tab active" : "tab"} onClick={() => setTab("projects")}>
+          Projekte
         </button>
-      </section>
+        <button
+          className={tab === "editor" ? "tab active" : "tab"}
+          onClick={() => setTab("editor")}
+          disabled={!project}
+          title={project ? "Editor öffnen" : "Zuerst ein Projekt öffnen"}
+        >
+          Editor
+        </button>
+      </div>
 
-      <section className="panel">
-        <h2>Projekt öffnen / validieren</h2>
-        <div className="form-grid">
-          <label>
-            Pfad zur .o3dsproj-Datei
-            <input
-              value={projectPath}
-              onChange={(e) => setProjectPath(e.currentTarget.value)}
-              placeholder="/path/to/project.o3dsproj"
-            />
-          </label>
-        </div>
-        <div className="row">
-          <button onClick={openProject} disabled={busy}>
-            Projekt öffnen
-          </button>
-          <button onClick={validateProject} disabled={busy}>
-            Validieren
-          </button>
-        </div>
-        {loaded && (
-          <div className="project-info">
-            <h3>{loaded.project.display_name}</h3>
-            <dl>
-              <dt>Author</dt>
-              <dd>{loaded.project.author}</dd>
-              <dt>Version</dt>
-              <dd>{loaded.project.version}</dd>
-              <dt>Title ID</dt>
-              <dd>{loaded.project.unique_id}</dd>
-              <dt>Format</dt>
-              <dd>{loaded.format_version}</dd>
-            </dl>
-            {assetWarnings.length > 0 && (
-              <div className="asset-warnings">
-                <h4>Fehlende Assets</h4>
-                <ul>
-                  {assetWarnings.map((w) => (
-                    <li key={w}>{w}</li>
-                  ))}
-                </ul>
+      {tab === "projects" && (
+        <>
+          <section className="panel">
+            <h2>Neues Projekt anlegen</h2>
+            <div className="form-grid">
+              <label>
+                Projektname (kebab-case)
+                <input value={name} onChange={(e) => setName(e.currentTarget.value)} placeholder="my-first-game" />
+              </label>
+              <label>
+                Anzeigename
+                <input
+                  value={displayName}
+                  onChange={(e) => setDisplayName(e.currentTarget.value)}
+                  placeholder="My First 3DS Game"
+                />
+              </label>
+              <label>
+                Autor
+                <input value={author} onChange={(e) => setAuthor(e.currentTarget.value)} placeholder="Your Name" />
+              </label>
+              <label>
+                Zielordner
+                <input value={dir} onChange={(e) => setDir(e.currentTarget.value)} placeholder="/path/to/projects" />
+              </label>
+            </div>
+            <button onClick={createProject} disabled={busy}>
+              Projekt erstellen
+            </button>
+          </section>
+
+          <section className="panel">
+            <h2>Projekt öffnen / validieren</h2>
+            <div className="form-grid">
+              <label>
+                Pfad zur .o3dsproj-Datei
+                <input
+                  value={projectPath}
+                  onChange={(e) => setProjectPath(e.currentTarget.value)}
+                  placeholder="/path/to/project.o3dsproj"
+                />
+              </label>
+            </div>
+            <div className="row">
+              <button onClick={openProject} disabled={busy}>
+                Projekt öffnen
+              </button>
+              <button onClick={validateProject} disabled={busy}>
+                Validieren
+              </button>
+            </div>
+            {project && (
+              <div className="project-info">
+                <h3>{project.project.display_name}</h3>
+                <dl>
+                  <dt>Autor</dt>
+                  <dd>{project.project.author}</dd>
+                  <dt>Version</dt>
+                  <dd>{project.project.version}</dd>
+                  <dt>Title ID</dt>
+                  <dd>{project.project.unique_id}</dd>
+                  <dt>Format</dt>
+                  <dd>{project.format_version}</dd>
+                  <dt>Szenen</dt>
+                  <dd>{project.scenes.length}</dd>
+                </dl>
+                {assetWarnings.length > 0 && (
+                  <div className="asset-warnings">
+                    <h4>Fehlende Assets</h4>
+                    <ul>
+                      {assetWarnings.map((w) => (
+                        <li key={w}>{w}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                <button className="primary" onClick={() => setTab("editor")}>
+                  Editor öffnen
+                </button>
               </div>
             )}
-          </div>
-        )}
-      </section>
+          </section>
 
-      {status.kind !== "idle" && (
-        <div className={`status ${status.kind}`} role="status">
-          {status.message}
-        </div>
+          {status.kind !== "idle" && (
+            <div className={`status ${status.kind}`} role="status">
+              {status.message}
+            </div>
+          )}
+        </>
+      )}
+
+      {tab === "editor" && project && (
+        <Editor key={loadedPath} project={project} path={loadedPath} onSaved={setProject} />
       )}
     </main>
   );

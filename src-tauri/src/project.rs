@@ -113,6 +113,7 @@ pub struct Assets {
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct InputConfig {
+    #[serde(rename = "move")]
     pub move_control: String,
     pub jump: String,
     #[serde(default)]
@@ -460,6 +461,18 @@ mod tests {
         fs::write(&path, "{ not json").unwrap();
         assert!(ProjectFile::load(&path).is_err());
         fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn input_move_key_roundtrip() {
+        // Regression test: the project format uses the key "move" (see
+        // project-format/schema.json), not "move_control".
+        let p = ProjectFile::new("my-game", "My Game", "Tester");
+        let json = serde_json::to_string(&p).unwrap();
+        assert!(json.contains("\"move\":"), "serialized input must use 'move' key: {json}");
+        assert!(!json.contains("move_control"), "must not serialize 'move_control'");
+        let loaded: ProjectFile = serde_json::from_str(&json).unwrap();
+        assert_eq!(loaded.input.move_control, "circle_pad");
     }
 
     #[test]

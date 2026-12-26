@@ -1,0 +1,102 @@
+// TypeScript mirrors of the Rust model in src-tauri/src/project.rs.
+// Keep field names in sync with project-format/schema.json.
+
+export interface TouchRegion {
+  id: string;
+  rect: [number, number, number, number]; // [x, y, w, h]
+  action: string;
+}
+
+export interface ScreenConfig {
+  resolution: [number, number];
+  content: string;
+}
+
+export interface BottomScreenConfig extends ScreenConfig {
+  touch_enabled: boolean;
+  touch_regions: TouchRegion[];
+}
+
+export interface Screens {
+  top: ScreenConfig;
+  bottom: BottomScreenConfig;
+}
+
+export interface SceneObject {
+  id: string;
+  type: string;
+  position: [number, number];
+  size?: [number, number];
+  layer: number;
+  sprite?: string;
+  properties?: Record<string, unknown>;
+}
+
+export interface Scene {
+  id: string;
+  name: string;
+  objects: SceneObject[];
+}
+
+export interface ProjectMeta {
+  name: string;
+  display_name: string;
+  author: string;
+  version: string;
+  description: string;
+  unique_id: string;
+  product_code: string;
+}
+
+export interface CiaMetadata {
+  icon: string;
+  banner: string;
+  banner_audio: string | null;
+  title_id: string | null;
+  logo: string | null;
+}
+
+export interface Assets {
+  sprites: Record<string, string>;
+  tilesets: Record<string, string>;
+  audio: Record<string, string>;
+}
+
+export interface InputConfig {
+  move: string;
+  jump: string;
+  interact: string | null;
+  pause: string | null;
+}
+
+export interface BuildConfig {
+  outputs: string[];
+  output_dir: string;
+  default_output: string;
+}
+
+export interface ProjectFile {
+  format_version: string;
+  project: ProjectMeta;
+  cia_metadata: CiaMetadata;
+  screens: Screens;
+  scenes: Scene[];
+  assets: Assets;
+  input: InputConfig;
+  build: BuildConfig;
+}
+
+export const OBJECT_TYPES = [
+  "player_spawn",
+  "platform",
+  "obstacle",
+  "enemy_spawn",
+  "collectible",
+  "goal",
+  "text",
+  "trigger",
+  "music_source",
+  "sfx_source",
+  "collision_area",
+  "sprite",
+] as const;
