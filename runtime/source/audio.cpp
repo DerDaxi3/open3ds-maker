@@ -1,120 +1,85 @@
-// Minimal audio system for the Open3DS Maker runtime (libctru ndsp).
-// NOT yet compiled/tested (no devkitPro in sandbox).
-
 #include "audio.h"
 
-#include <string.h>
+#include <3ds.h>
 #include <stdio.h>
+#include <string.h>
 
 namespace audio {
 
-static const int MAX_CHN = 8;
-static bool initialized = false;
-
-// Simple WAV (PCM 16-bit) reader: extracts the data chunk.
-// Returns false if not a supported PCM WAV.
-static bool loadWavPcm(const char* path, void** outData, u32* outSize, u16* outChannels, u32* outSampleRate) {
-    FILE* f = fopen(path, "rb");
-    if (!f) return false;
-    fseek(f, 0, SEEK_END);
-    long size = ftell(f);
-    fseek(f, 0, SEEK_SET);
-    if (size < 44) { fclose(f); return false; }
-
-    unsigned char* buf = (unsigned char*)linearAlloc(size);
-    if (!buf) { fclose(f); return false; }
-    if (fread(buf, 1, size, f) != (size_t)size) { linearFree(buf); fclose(f); return false; }
-    fclose(f);
-
-    if (memcmp(buf, "RIFF", 4) != 0 || memcmp(buf + 8, "WAVE", 4) != 0) {
-        linearFree(buf);
-        return false;
-    }
-
-    // Walk chunks to find fmt and data.
-    u16 channels = 0;
-    u32 sampleRate = 0;
-    u16 bits = 0;
-    u32 dataOffset = 0;
-    u32 dataSize = 0;
-    long pos = 12;
-    while (pos + 8 <= size) {
-        u32 chunkSize = buf[pos + 4] | (buf[pos + 5] << 8) | (buf[pos + 6] << 16) | ((u32)buf[pos + 7] << 24);
-        if (memcmp(buf + pos, "fmt ", 4) == 0 && chunkSize >= 16) {
-            channels = buf[pos + 10] | (buf[pos + 11] << 8);
-            sampleRate = buf[pos + 12] | (buf[pos + 13] << 8) | (buf[pos + 14] << 16) | ((u32)buf[pos + 15] << 24);
-            bits = buf[pos + 22] | (buf[pos + 23] << 8);
-        } else if (memcmp(buf + pos, "data", 4) == 0) {
-            dataOffset = pos + 8;
-            dataSize = chunkSize;
-            if (dataOffset + dataSize > (u32)size) dataSize = size - dataOffset;
-        }
-        pos += 8 + chunkSize + (chunkSize & 1);
-    }
-
-    if (!dataOffset || bits != 16 || (channels != 1 && channels != 2)) {
-        linearFree(buf);
-        return false;
-    }
-
-    *outData = buf;
-    *outSize = dataSize;
-    *outChannels = channels;
-    *outSampleRate = sampleRate;
-    return true;
-}
+static const int CHANNELS = 8;
+static ndspWaveBuf waves[CHANNELS]; // must outlive playback
+static bool ready = false;
 
 bool init() {
-    if (initialized) return true;
-    if (R_SUCCEEDED(ndspInit())) {
+    if (!ready && R_SUCCEEDED(ndspInit())) {
         ndspSetOutputMode(NDSP_OUTPUT_STEREO);
-        ndspSetOutputCount(1);
-        initialized = true;
-        return true;
+        ready = true;
     }
-    return false;
+    return ready;
 }
 
-void shutdown() {
-    if (!initialized) return;
-    for (int i = 0; i < MAX_CHN; i++) ndspChnReset(i);
-    ndspExit();
-    initialized = false;
-}
-
-bool playWav(const char* path, bool looping) {
-    if (!initialized && !init()) return false;
-
-    void* data = nullptr;
-    u32 size = 0;
-    u16 channels = 0;
-    u32 sampleRate = 0;
-    if (!loadWavPcm(path, &data, &size, &channels, &sampleRate)) return false;
-
-    // Find a free channel.
-    int ch = -1;
-    for (int i = 0; i < MAX_CHN; i++) {
-        if (!ndspChnIsPlaying(i)) { ch = i; break; }
-    }
-    if (ch < 0) ch = 0; // steal channel 0
-
+static void release(int ch) {
     ndspChnReset(ch);
-    ndspChnSetInterp(ch, NDSP_INTERP_LINEAR);
-    ndspChnSetRate(ch, (float)sampleRate);
-
-    ndspWaveBuf wave = {0};
-    wave.data_vaddr = data;
-    wave.nsamples = size / (channels * 2); // 16-bit samples
-    wave.offset = 0;
-    wave.status = NDSP_WBUF_FREE;
-    wave.looping = looping;
-    ndspChnWaveBufAdd(ch, &wave);
-    ndspChnPlay(ch);
-    return true;
+    if (waves[ch].data_vaddr) linearFree((void*)waves[ch].data_vaddr);
+    memset(&waves[ch], 0, sizeof(waves[ch]));
 }
 
 void stopAll() {
-    for (int i = 0; i < MAX_CHN; i++) ndspChnReset(i);
+    if (!ready) return;
+    for (int i = 0; i < CHANNELS; i++) release(i);
+}
+
+void shutdown() {
+    if (!ready) return;
+    stopAll();
+    ndspExit();
+    ready = false;
+}
+
+bool playWav(const char* path, bool looping) {
+    if (!init()) return false;
+    FILE* f = fopen(path, "rb");
+    if (!f) return false;
+
+    char riff[12];
+    u16 fmt[8] = {0};
+    char id[4];
+    u32 size = 0, len = 0;
+    void* data = nullptr;
+    if (fread(riff, 1, 12, f) == 12 && !memcmp(riff, "RIFF", 4) && !memcmp(riff + 8, "WAVE", 4)) {
+        while (fread(id, 1, 4, f) == 4 && fread(&size, 1, 4, f) == 4) {
+            long next = ftell(f) + size + (size & 1);
+            if (!memcmp(id, "fmt ", 4) && size >= 16) {
+                if (fread(fmt, 1, 16, f) != 16) break;
+            } else if (!memcmp(id, "data", 4)) {
+                if (size <= 4 * 1024 * 1024) data = linearAlloc(size);
+                if (data) len = fread(data, 1, size, f);
+                break;
+            }
+            fseek(f, next, SEEK_SET);
+        }
+    }
+    fclose(f);
+
+    // fmt: [0] format, [1] channels, [2..3] rate, [7] bits
+    if (!len || fmt[0] != 1 || fmt[7] != 16 || fmt[1] < 1 || fmt[1] > 2) {
+        if (data) linearFree(data);
+        return false;
+    }
+
+    int ch = 0;
+    for (int i = 0; i < CHANNELS; i++) {
+        if (waves[i].status == NDSP_WBUF_FREE || waves[i].status == NDSP_WBUF_DONE) { ch = i; break; }
+    }
+    release(ch);
+    ndspChnSetFormat(ch, fmt[1] == 2 ? NDSP_FORMAT_STEREO_PCM16 : NDSP_FORMAT_MONO_PCM16);
+    ndspChnSetRate(ch, (float)(fmt[2] | ((u32)fmt[3] << 16)));
+    waves[ch].data_vaddr = data;
+    waves[ch].nsamples = len / (2 * fmt[1]);
+    waves[ch].looping = looping;
+    DSP_FlushDataCache(data, len);
+    ndspChnWaveBufAdd(ch, &waves[ch]);
+    return true;
 }
 
 } // namespace audio
