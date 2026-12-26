@@ -2,7 +2,7 @@ import { useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import Editor from "./Editor";
 import "./styles.css";
-import type { ProjectFile } from "./types";
+import type { ProjectFile, ToolchainInfo, BuildValidation } from "./types";
 
 type Status = { kind: "idle" | "success" | "error"; message: string };
 const idle: Status = { kind: "idle", message: "" };
@@ -25,6 +25,8 @@ function App() {
   const [busy, setBusy] = useState(false);
   const [importSource, setImportSource] = useState("");
   const [importKey, setImportKey] = useState("");
+  const [toolchain, setToolchain] = useState<ToolchainInfo | null>(null);
+  const [buildValidation, setBuildValidation] = useState<BuildValidation | null>(null);
 
   async function run(action: () => Promise<unknown>, okPrefix: string) {
     setBusy(true);
@@ -75,6 +77,31 @@ function App() {
       () => invoke<null>("validate_project", { path: projectPath }),
       "Validierung erfolgreich",
     );
+  }
+
+  async function checkToolchain() {
+    setBusy(true);
+    try {
+      const info = await invoke<ToolchainInfo>("detect_toolchain");
+      setToolchain(info);
+    } catch (err) {
+      setStatus({ kind: "error", message: String(err) });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function validateBuild() {
+    if (!loadedPath) return;
+    setBusy(true);
+    try {
+      const result = await invoke<BuildValidation>("validate_build", { projectPath: loadedPath });
+      setBuildValidation(result);
+    } catch (err) {
+      setStatus({ kind: "error", message: String(err) });
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function importSprite() {
@@ -232,6 +259,72 @@ function App() {
               )}
             </section>
           )}
+
+          <section className="panel">
+            <h2>Build & Toolchain</h2>
+            <div className="row">
+              <button onClick={checkToolchain} disabled={busy}>
+                Toolchain erkennen
+              </button>
+              {project && (
+                <button onClick={validateBuild} disabled={busy}>
+                  Build validieren
+                </button>
+              )}
+            </div>
+
+            {toolchain && (
+              <div className="toolchain-info">
+                <p>
+                  devkitPro: {toolchain.devkitpro ?? "nicht gefunden"}{" "}
+                  {toolchain.devkitarm && `· devkitARM: ${toolchain.devkitarm}`}
+                </p>
+                {toolchain.tools.length > 0 && (
+                  <p className="hint">
+                    Gefunden: {toolchain.tools.map(([name]) => name).join(", ")}
+                  </p>
+                )}
+                {toolchain.missing.length > 0 && (
+                  <p className="toolchain-missing">
+                    Fehlend: {toolchain.missing.join(", ")} — bitte devkitPro installieren
+                    (dkp-pacman -S 3ds-dev) und makerom bereitstellen.
+                  </p>
+                )}
+                {toolchain.missing.length === 0 && toolchain.devkitpro && (
+                  <p className="status success">Toolchain vollständig.</p>
+                )}
+              </div>
+            )}
+
+            {buildValidation && (
+              <div className="build-validation">
+                {buildValidation.errors.length === 0 ? (
+                  <p className="status success">
+                    Projekt ist build-bereit{buildValidation.warnings.length > 0 ? ` (${buildValidation.warnings.length} Warnung(en))` : ""}.
+                  </p>
+                ) : (
+                  <div className="status error">
+                    <strong>Build blockiert:</strong>
+                    <ul>
+                      {buildValidation.errors.map((e) => (
+                        <li key={e}>{e}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                {buildValidation.warnings.length > 0 && (
+                  <div className="asset-warnings">
+                    <h4>Warnungen</h4>
+                    <ul>
+                      {buildValidation.warnings.map((w) => (
+                        <li key={w}>{w}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </div>
+            )}
+          </section>
 
           {status.kind !== "idle" && (
             <div className={`status ${status.kind}`} role="status">

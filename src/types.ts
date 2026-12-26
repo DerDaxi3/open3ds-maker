@@ -86,6 +86,18 @@ export interface ProjectFile {
   build: BuildConfig;
 }
 
+export interface ToolchainInfo {
+  devkitpro: string | null;
+  devkitarm: string | null;
+  tools: [string, string][];
+  missing: string[];
+}
+
+export interface BuildValidation {
+  errors: string[];
+  warnings: string[];
+}
+
 export const OBJECT_TYPES = [
   "player_spawn",
   "platform",
