@@ -18,6 +18,8 @@ int main(int argc, char* argv[]) {
     // the file is missing. Path is relative to the runtime working directory;
     // the build pipeline copies runtime-data/ into runtime/data/.
     game.loadData("data/project.o3dsdata");
+    game.loadRules("data/rules.o3dsdata");
+    game.fireEvent("level_start", "");
 
     while (aptMainLoop()) {
         gspWaitForVBlank();

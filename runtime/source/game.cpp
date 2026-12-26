@@ -58,6 +58,7 @@ bool Game::loadData(const char* path) {
                 platforms.push_back(o);
             } else if (o.type == "collectible") {
                 Collectible c;
+                c.id = o.id;
                 c.x = o.x;
                 c.y = o.y;
                 c.w = o.w > 0 ? o.w : 16;
@@ -74,6 +75,67 @@ bool Game::loadData(const char* path) {
     }
     loaded = true;
     return true;
+}
+
+bool Game::loadRules(const char* path) {
+    std::ifstream in(path);
+    if (!in) return false;
+
+    rules.clear();
+    std::string line;
+    while (std::getline(in, line)) {
+        if (line.empty() || line[0] == '#') continue;
+        std::istringstream ss(line);
+        std::string tag;
+        ss >> tag;
+
+        if (tag == "rule") {
+            Rule r;
+            ss >> r.id >> r.event >> r.target;
+            if (r.target == "-") r.target = "";
+            rules.push_back(r);
+        } else if (tag == "action") {
+            std::string ruleId, type;
+            ss >> ruleId >> type;
+            std::string params;
+            std::getline(ss, params);
+            // Trim leading whitespace, keep the raw JSON payload.
+            size_t start = params.find_first_not_of(' ');
+            params = start == std::string::npos ? "" : params.substr(start);
+            for (auto& r : rules) {
+                if (r.id == ruleId) {
+                    r.actions.push_back({type, params});
+                    break;
+                }
+            }
+        }
+    }
+    return true;
+}
+
+void Game::executeAction(const RuleAction& action) {
+    if (action.type == "pause_game") {
+        paused = !paused;
+    } else if (action.type == "play_sound") {
+        // Audio playback is added in a later phase.
+    } else if (action.type == "change_scene") {
+        // Scene switching is added in a later phase.
+    } else if (action.type == "set_variable" || action.type == "increase_variable" ||
+               action.type == "decrease_variable") {
+        // Parameter-driven variables are evaluated in a later phase; the
+        // action is accepted here so rules keep validating and exporting.
+    }
+    // Other action types are accepted but not yet executed.
+}
+
+void Game::fireEvent(const std::string& event, const std::string& target) {
+    for (const auto& rule : rules) {
+        if (rule.event != event) continue;
+        if (!rule.target.empty() && rule.target != target) continue;
+        for (const auto& action : rule.actions) {
+            executeAction(action);
+        }
+    }
 }
 
 void Game::updatePlayer(u32 keysHeld, int circleDX) {
@@ -127,6 +189,7 @@ void Game::updatePlayer(u32 keysHeld, int circleDX) {
             overlaps(player.x, player.y, player.w, player.h, c.x, c.y, c.w, c.h)) {
             c.collected = true;
             player.collected++;
+            fireEvent("collect_item", c.id);
         }
     }
 

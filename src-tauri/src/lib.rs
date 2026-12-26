@@ -100,8 +100,8 @@ fn export_runtime_data(project_path: String) -> Result<String, String> {
     std::fs::write(&out_path, project.export_runtime_data())
         .map_err(|e| format!("cannot write '{}': {}", out_path.display(), e))?;
     if !project.rules.is_empty() {
-        let rules_path = out_dir.join("rules.json");
-        std::fs::write(&rules_path, project.export_rules_json())
+        let rules_path = out_dir.join("rules.o3dsdata");
+        std::fs::write(&rules_path, project.export_rules_data())
             .map_err(|e| format!("cannot write '{}': {}", rules_path.display(), e))?;
     }
     Ok(out_path.to_string_lossy().to_string())

@@ -2,6 +2,7 @@
 
 #include <3ds.h>
 #include <citro2d.h>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -19,8 +20,21 @@ struct TouchBinding {
 };
 
 struct Collectible {
+    std::string id;
     float x = 0, y = 0, w = 16, h = 16;
     bool collected = false;
+};
+
+struct RuleAction {
+    std::string type;
+    std::string params; // raw JSON, interpreted per action type
+};
+
+struct Rule {
+    std::string id;
+    std::string event;
+    std::string target; // empty = any target
+    std::vector<RuleAction> actions;
 };
 
 struct Player {
@@ -50,6 +64,13 @@ public:
     // Returns false if the file cannot be read (demo fallback is used).
     bool loadData(const char* path);
 
+    // Load exported event rules (line-based rules file). Returns false if the
+    // file cannot be read (no rules active).
+    bool loadRules(const char* path);
+
+    // Fire all rules matching `event` (and `target` when set).
+    void fireEvent(const std::string& event, const std::string& target);
+
     // Called once per frame.
     //  - keysHeld: currently held buttons (hidKeysHeld)
     //  - circleDX: circle pad X (-255..255)
@@ -74,9 +95,12 @@ private:
     std::vector<Collectible> collectibles;
     std::vector<RuntimeObject> goals;
     std::vector<TouchBinding> touchBindings;
+    std::vector<Rule> rules;
+    std::map<std::string, int> variables;
     int topW = 400, topH = 240;
     int bottomW = 320, bottomH = 240;
 
+    void executeAction(const RuleAction& action);
     void updatePlayer(u32 keysHeld, int circleDX);
     static bool overlaps(float ax, float ay, float aw, float ah,
                           float bx, float by, float bw, float bh);

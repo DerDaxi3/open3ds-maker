@@ -413,6 +413,29 @@ impl ProjectFile {
         serde_json::to_string_pretty(&self.rules).unwrap_or_else(|_| "[]".to_string())
     }
 
+    /// Export the event rules in the line-based format the C++ runtime can
+    /// parse without a JSON library.
+    ///
+    ///   rule <id> <event> <target-or-dash>
+    ///   action <rule_id> <action_type> <params-json>
+    pub fn export_rules_data(&self) -> String {
+        let mut out = String::from("# Open3DS Runtime Rules\n");
+        for rule in &self.rules {
+            let target = if rule.target.is_empty() {
+                "-".to_string()
+            } else {
+                rule.target.clone()
+            };
+            out.push_str(&format!("rule {} {} {}\n", rule.id, rule.event, target));
+            for action in &rule.actions {
+                let params =
+                    serde_json::to_string(&action.params).unwrap_or_else(|_| "{}".to_string());
+                out.push_str(&format!("action {} {} {}\n", rule.id, action.action, params));
+            }
+        }
+        out
+    }
+
     /// Export the project as a simple line-based runtime data file that the C++
     /// runtime can parse without a JSON library.
     ///
@@ -695,6 +718,25 @@ mod tests {
         let exported = p.export_rules_json();
         assert!(exported.contains("rule_collect"));
         assert!(exported.contains("play_sound"));
+    }
+
+    #[test]
+    fn export_rules_data_line_based() {
+        let mut p = ProjectFile::new("my-game", "My Game", "Tester");
+        let mut params = BTreeMap::new();
+        params.insert("sound".to_string(), serde_json::json!("coin"));
+        p.rules.push(EventRule {
+            id: "r1".to_string(),
+            event: "collect_item".to_string(),
+            target: "coin_1".to_string(),
+            actions: vec![Action {
+                action: "play_sound".to_string(),
+                params,
+            }],
+        });
+        let data = p.export_rules_data();
+        assert!(data.contains("rule r1 collect_item coin_1"), "data: {data}");
+        assert!(data.contains("action r1 play_sound"), "data: {data}");
     }
 
     #[test]
