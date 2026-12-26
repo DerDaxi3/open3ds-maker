@@ -17,11 +17,14 @@ void Game::init() {
     top = C2D_CreateScreenTarget(GFX_TOP, GFX_LEFT);
     bottom = C2D_CreateScreenTarget(GFX_BOTTOM, GFX_LEFT);
     C2D_Prepare();
+    textBuf = C2D_TextBufNew(512);
     if (user_init) user_init();
 }
 
 void Game::shutdown() {
     sprites::freeAll();
+    if (textBuf) C2D_TextBufDelete(textBuf);
+    textBuf = nullptr;
     if (top) C3D_RenderTargetDelete(top);
     if (bottom) C3D_RenderTargetDelete(bottom);
     top = nullptr;
@@ -105,6 +108,7 @@ bool Game::loadData(const char* path) {
         }
         // "scene", "format" and unknown records are ignored.
     }
+    dataPath = path;
     loaded = true;
     return true;
 }
@@ -272,14 +276,40 @@ void Game::update(u32 keysHeld, int circleDX, bool touched, int touchX, int touc
     if (user_update) user_update();
 
     if (!touched) return;
+    bool restartShown = menuOpen || player.won;
+    if (restartShown && touchX >= 90 && touchX <= 230 && touchY >= 110 && touchY <= 160) {
+        restart();
+        return;
+    }
     for (const auto& t : touchBindings) {
         if (touchX >= t.x && touchX <= t.x + t.w && touchY >= t.y && touchY <= t.y + t.h) {
             if (t.action == "pause") {
-                paused = !paused;
+                togglePause();
                 toggleCount++;
+            } else if (t.action == "toggle_menu") {
+                menuOpen = !menuOpen;
+                paused = menuOpen;
             }
         }
     }
+}
+
+// Level neu laden: Figur, Münzen und Gegner stehen wieder am Anfang.
+void Game::restart() {
+    player = Player();
+    variables.clear();
+    paused = false;
+    menuOpen = false;
+    const std::string path = dataPath;
+    if (!path.empty()) loadData(path.c_str());
+}
+
+void Game::label(const std::string& text, float centerX, float y, float scale) {
+    C2D_Text t;
+    C2D_TextParse(&t, textBuf, text.c_str());
+    C2D_TextOptimize(&t);
+    C2D_DrawText(&t, C2D_WithColor | C2D_AlignCenter, centerX, y, 0.5f, scale, scale,
+                 C2D_Color32f(1.0f, 1.0f, 1.0f, 1.0f));
 }
 
 static u32 colorForType(const std::string& type) {
@@ -290,6 +320,7 @@ static u32 colorForType(const std::string& type) {
 }
 
 void Game::render() {
+    C2D_TextBufClear(textBuf);
     // --- Top screen: main game world ---
     C2D_TargetClear(top, C2D_Color32f(0.05f, 0.08f, 0.15f, 1.0f));
     C2D_SceneBegin(top);
@@ -322,6 +353,7 @@ void Game::render() {
         drawObject(playerId, player.x, player.y, player.w, player.h, playerColor);
         if (player.won) {
             C2D_DrawRectSolid(0, 0, 0, topW, topH, C2D_Color32f(0.02f, 0.5f, 0.3f, 0.35f));
+            label("Geschafft!", topW / 2, 90, 1.2f);
         }
     }
 
@@ -337,20 +369,21 @@ void Game::render() {
         for (const auto& t : touchBindings) {
             u32 color = C2D_Color32f(0.97f, 0.15f, 0.52f, 1.0f);
             if (t.action == "pause" && paused) {
-                color = C2D_Color32f(1.0f, 0.82f, 0.4f, 1.0f);
+                color = C2D_Color32f(0.75f, 0.52f, 0.05f, 1.0f);
             }
             C2D_DrawRectSolid(t.x, t.y, 0, t.w, t.h, color);
+            std::string name = t.action == "pause" ? (paused ? "Weiter" : "Pause")
+                             : t.action == "toggle_menu" ? "Menü" : t.action;
+            label(name, t.x + t.w / 2, t.y + t.h / 2 - 9, 0.6f);
         }
     }
 
     // Status bar: collected count and pause state (as colored segments).
     C2D_DrawRectSolid(0, bottomH - 20, 0, bottomW, 20, C2D_Color32f(0.2f, 0.2f, 0.3f, 1.0f));
-    int segs = player.collected > 5 ? 5 : player.collected;
-    for (int i = 0; i < segs; i++) {
-        C2D_DrawRectSolid(6 + i * 14, bottomH - 16, 0, 10, 12,
-                          C2D_Color32f(1.0f, 0.82f, 0.4f, 1.0f));
-    }
-    if (player.won) {
-        C2D_DrawRectSolid(0, 0, 0, bottomW, bottomH, C2D_Color32f(0.02f, 0.5f, 0.3f, 0.4f));
+    label("Gesammelt: " + std::to_string(player.collected), bottomW / 2, bottomH - 19, 0.55f);
+
+    if (menuOpen || player.won) {
+        C2D_DrawRectSolid(90, 110, 0, 140, 50, C2D_Color32f(0.02f, 0.5f, 0.3f, 1.0f));
+        label("Neu starten", 160, 125, 0.7f);
     }
 }

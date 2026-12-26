@@ -86,7 +86,7 @@ public:
     // Draws one frame to both screens. Call between C3D_FrameBegin/End.
     void render();
 
-    void togglePause() { paused = !paused; }
+    void togglePause() { paused = !paused; menuOpen = false; }
     bool isPaused() const { return paused; }
     bool hasData() const { return loaded; }
 
@@ -108,6 +108,11 @@ private:
     float spawnX = 50, spawnY = 180;
 
     void updateEnemies();
+    void restart();
+    void label(const std::string& text, float centerX, float y, float scale);
+    bool menuOpen = false;
+    std::string dataPath;
+    C2D_TextBuf textBuf = nullptr;
     void drawObject(const std::string& id, float x, float y, float w, float h, u32 color);
     std::vector<TouchBinding> touchBindings;
     std::vector<Rule> rules;
