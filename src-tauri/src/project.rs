@@ -20,6 +20,10 @@ pub struct ProjectFile {
     pub assets: Assets,
     pub input: InputConfig,
     pub build: BuildConfig,
+    /// Event-driven game rules. Defaults to empty so older project files
+    /// (without this field) still load.
+    #[serde(default)]
+    pub rules: Vec<EventRule>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -129,6 +133,27 @@ pub struct BuildConfig {
     pub default_output: String,
 }
 
+/// A single action within an event rule. `params` holds action-specific
+/// key/value arguments (flexible for forward compatibility).
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct Action {
+    pub action: String,
+    #[serde(default)]
+    pub params: BTreeMap<String, serde_json::Value>,
+}
+
+/// An event-driven rule: when `event` fires (optionally for `target`),
+/// execute the list of `actions`.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct EventRule {
+    pub id: String,
+    pub event: String,
+    #[serde(default)]
+    pub target: String,
+    #[serde(default)]
+    pub actions: Vec<Action>,
+}
+
 /// Error type collecting all validation problems so the UI can show them at once.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ValidationErrors(pub Vec<String>);
@@ -226,6 +251,7 @@ impl ProjectFile {
                 output_dir: "build/".to_string(),
                 default_output: "cia".to_string(),
             },
+            rules: Vec::new(),
         }
     }
 
@@ -298,6 +324,20 @@ impl ProjectFile {
             );
         }
 
+        for rule in &self.rules {
+            if rule.id.is_empty() {
+                errors.push("rule has an empty id".to_string());
+            }
+            if rule.event.is_empty() {
+                errors.push(format!("rule '{}' has an empty event", rule.id));
+            }
+            for action in &rule.actions {
+                if action.action.is_empty() {
+                    errors.push(format!("rule '{}' has an action with empty type", rule.id));
+                }
+            }
+        }
+
         if errors.is_empty() {
             Ok(())
         } else {
@@ -366,6 +406,11 @@ impl ProjectFile {
         fs::rename(&tmp, path)
             .map_err(|e| format!("cannot rename temp file to '{}': {}", path.display(), e))?;
         Ok(())
+    }
+
+    /// Export the event rules as a JSON array for the runtime.
+    pub fn export_rules_json(&self) -> String {
+        serde_json::to_string_pretty(&self.rules).unwrap_or_else(|_| "[]".to_string())
     }
 
     /// Export the project as a simple line-based runtime data file that the C++
@@ -616,6 +661,52 @@ mod tests {
         data.extend_from_slice(&height.to_be_bytes());
         data.extend_from_slice(&[8, 6, 0, 0, 0]); // bit depth, color type, etc.
         data
+    }
+
+    #[test]
+    fn new_project_has_empty_rules_and_is_valid() {
+        let p = ProjectFile::new("my-game", "My Game", "Tester");
+        assert!(p.rules.is_empty());
+        assert!(p.validate().is_ok());
+    }
+
+    #[test]
+    fn rules_roundtrip_and_export() {
+        let mut p = ProjectFile::new("my-game", "My Game", "Tester");
+        let mut params = BTreeMap::new();
+        params.insert("sound".to_string(), serde_json::json!("coin"));
+        p.rules.push(EventRule {
+            id: "rule_collect".to_string(),
+            event: "collect_item".to_string(),
+            target: "coin_1".to_string(),
+            actions: vec![Action {
+                action: "play_sound".to_string(),
+                params,
+            }],
+        });
+        assert!(p.validate().is_ok());
+
+        let json = serde_json::to_string(&p).unwrap();
+        let loaded: ProjectFile = serde_json::from_str(&json).unwrap();
+        assert_eq!(loaded.rules.len(), 1);
+        assert_eq!(loaded.rules[0].event, "collect_item");
+        assert_eq!(loaded.rules[0].actions[0].action, "play_sound");
+
+        let exported = p.export_rules_json();
+        assert!(exported.contains("rule_collect"));
+        assert!(exported.contains("play_sound"));
+    }
+
+    #[test]
+    fn invalid_rule_is_rejected() {
+        let mut p = ProjectFile::new("my-game", "My Game", "Tester");
+        p.rules.push(EventRule {
+            id: "bad".to_string(),
+            event: String::new(),
+            target: String::new(),
+            actions: vec![],
+        });
+        assert!(p.validate().is_err());
     }
 
     #[test]

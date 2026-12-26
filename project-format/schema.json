@@ -250,6 +250,60 @@
         "output_dir": { "type": "string", "minLength": 1 },
         "default_output": { "type": "string", "enum": ["cia", "3dsx"] }
       }
+    },
+    "rules": {
+      "type": "array",
+      "description": "Event-driven game rules. Optional for backward compatibility.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "event", "actions"],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "event": {
+            "type": "string",
+            "enum": [
+              "level_start",
+              "every_frame",
+              "button_pressed",
+              "touch",
+              "collision_enemy",
+              "collect_item",
+              "reach_area",
+              "timer"
+            ]
+          },
+          "target": { "type": "string" },
+          "actions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["action"],
+              "properties": {
+                "action": {
+                  "type": "string",
+                  "enum": [
+                    "set_position",
+                    "set_velocity",
+                    "play_animation",
+                    "set_variable",
+                    "increase_variable",
+                    "decrease_variable",
+                    "play_sound",
+                    "change_scene",
+                    "show_text",
+                    "spawn_object",
+                    "remove_object",
+                    "pause_game"
+                  ]
+                },
+                "params": { "type": "object" }
+              }
+            }
+          }
+        }
+      }
     }
   }
 }

@@ -115,5 +115,30 @@ expectValid("example project is valid", example);
   expectInvalid("invalid input mapping is rejected", d);
 }
 
+{
+  const d = clone();
+  d.rules = [
+    {
+      id: "rule_collect",
+      event: "collect_item",
+      target: "coin_1",
+      actions: [{ action: "play_sound", params: { sound: "coin" } }],
+    },
+  ];
+  expectValid("project with valid rules is valid", d);
+}
+
+{
+  const d = clone();
+  d.rules = [{ id: "r1", event: "not_an_event", actions: [] }];
+  expectInvalid("unknown rule event is rejected", d);
+}
+
+{
+  const d = clone();
+  d.rules = [{ id: "r1", event: "level_start", actions: [{ action: "fly_to_moon" }] }];
+  expectInvalid("unknown rule action is rejected", d);
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed === 0 ? 0 : 1);
