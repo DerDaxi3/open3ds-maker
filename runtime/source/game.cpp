@@ -10,6 +10,9 @@
 extern "C" {
     void user_init() __attribute__((weak));
     void user_update() __attribute__((weak));
+    // Global counter that user C/C++ code can modify; the runtime renders it
+    // on the bottom screen so user code has a visible effect.
+    int user_counter = 0;
 }
 
 void Game::init() {
@@ -294,6 +297,11 @@ void Game::render() {
             C2D_DrawRectSolid(t.x, t.y, 0, t.w, t.h, color);
         }
     }
+
+    // User-code indicator: a square whose X position follows user_counter,
+    // so user C/C++ code has a visible effect on the bottom screen.
+    int ux = (user_counter * 4) % bottomW;
+    C2D_DrawRectSolid(ux, 100, 0, 20, 20, C2D_Color32f(0.3f, 0.79f, 0.94f, 1.0f));
 
     // Status bar: collected count and pause state (as colored segments).
     C2D_DrawRectSolid(0, bottomH - 20, 0, bottomW, 20, C2D_Color32f(0.2f, 0.2f, 0.3f, 1.0f));
