@@ -3,6 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import ScreenPreview from "./ScreenPreview";
 import TouchRegionsPanel from "./TouchRegionsPanel";
 import RulesPanel from "./RulesPanel";
+import SourcesPanel from "./SourcesPanel";
 import { OBJECT_TYPES } from "./types";
 import type { ProjectFile, Scene, SceneObject } from "./types";
 
@@ -181,6 +182,11 @@ export default function Editor({
       <RulesPanel
         rules={present.rules}
         onChange={(rules) => commit({ ...present, rules })}
+      />
+
+      <SourcesPanel
+        sources={present.sources}
+        onChange={(sources) => commit({ ...present, sources })}
       />
 
       <div className="editor-bottom">

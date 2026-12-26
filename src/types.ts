@@ -87,6 +87,11 @@ export interface EventRule {
   actions: Action[];
 }
 
+export interface SourceFile {
+  path: string;
+  language: string;
+}
+
 export interface ProjectFile {
   format_version: string;
   project: ProjectMeta;
@@ -97,6 +102,7 @@ export interface ProjectFile {
   input: InputConfig;
   build: BuildConfig;
   rules: EventRule[];
+  sources: SourceFile[];
 }
 
 export interface ToolchainInfo {
