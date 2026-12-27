@@ -1,0 +1,327 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://open3ds.maker/schema/project-1.0.json",
+  "title": "Open3DS Maker Project",
+  "description": "Project file format for Open3DS Maker (.o3dsproj), format_version 1.0",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format_version",
+    "project",
+    "cia_metadata",
+    "screens",
+    "scenes",
+    "assets",
+    "input",
+    "build"
+  ],
+  "properties": {
+    "format_version": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+$",
+      "description": "Project format version, e.g. \"1.0\". Only changed by the editor."
+    },
+    "project": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "display_name", "author", "version", "unique_id"],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[a-z0-9][a-z0-9-]*$",
+          "description": "Internal project name (folder/file names), lowercase kebab-case."
+        },
+        "display_name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Visible game title on the 3DS home menu."
+        },
+        "author": { "type": "string", "minLength": 1 },
+        "version": {
+          "type": "string",
+          "pattern": "^\\d+\\.\\d+\\.\\d+$",
+          "description": "Game version, e.g. \"1.0.0\"."
+        },
+        "description": { "type": "string" },
+        "unique_id": {
+          "type": "string",
+          "pattern": "^[0-9a-fA-F]{16}$",
+          "description": "Unique 3DS title ID, 16 hex chars, e.g. \"0004000000abcdef\". Must be unique per project."
+        },
+        "product_code": {
+          "type": "string",
+          "pattern": "^[A-Z0-9]{4}$",
+          "description": "4-char product code, e.g. \"OTM0\"."
+        }
+      }
+    },
+    "cia_metadata": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["icon", "banner"],
+      "properties": {
+        "icon": {
+          "type": "string",
+          "description": "Path to 48x48 PNG icon, relative to project root."
+        },
+        "banner": {
+          "type": "string",
+          "description": "Path to banner image (wide PNG), relative to project root."
+        },
+        "banner_audio": {
+          "type": ["string", "null"],
+          "description": "Path to banner audio (WAV 32kHz stereo, max 3s), or null."
+        },
+        "title_id": {
+          "type": "string",
+          "pattern": "^[0-9a-fA-F]{16}$",
+          "description": "Title ID for the CIA. Defaults to project.unique_id."
+        },
+        "logo": { "type": ["string", "null"] }
+      }
+    },
+    "screens": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["top", "bottom"],
+      "properties": {
+        "top": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["resolution", "content"],
+          "properties": {
+            "resolution": {
+              "type": "array",
+              "items": { "type": "integer" },
+              "minItems": 2,
+              "maxItems": 2,
+              "description": "Top screen resolution [width, height]. 3DS fixed: [400, 240]."
+            },
+            "content": { "type": "string", "minLength": 1 }
+          }
+        },
+        "bottom": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["resolution", "content", "touch_enabled", "touch_regions"],
+          "properties": {
+            "resolution": {
+              "type": "array",
+              "items": { "type": "integer" },
+              "minItems": 2,
+              "maxItems": 2,
+              "description": "Bottom screen resolution [width, height]. 3DS fixed: [320, 240]."
+            },
+            "content": { "type": "string", "minLength": 1 },
+            "touch_enabled": { "type": "boolean" },
+            "touch_regions": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["id", "rect", "action"],
+                "properties": {
+                  "id": { "type": "string", "minLength": 1 },
+                  "rect": {
+                    "type": "array",
+                    "items": { "type": "integer" },
+                    "minItems": 4,
+                    "maxItems": 4,
+                    "description": "Touch region [x, y, width, height] in bottom-screen pixels."
+                  },
+                  "action": { "type": "string", "minLength": 1 }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "scenes": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "name", "objects"],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "name": { "type": "string", "minLength": 1 },
+          "objects": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["id", "type", "position", "layer"],
+              "properties": {
+                "id": { "type": "string", "minLength": 1 },
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "player_spawn",
+                    "platform",
+                    "obstacle",
+                    "enemy_spawn",
+                    "collectible",
+                    "goal",
+                    "text",
+                    "trigger",
+                    "music_source",
+                    "sfx_source",
+                    "collision_area",
+                    "sprite"
+                  ]
+                },
+                "position": {
+                  "type": "array",
+                  "items": { "type": "number" },
+                  "minItems": 2,
+                  "maxItems": 2
+                },
+                "size": {
+                  "type": "array",
+                  "items": { "type": "number" },
+                  "minItems": 2,
+                  "maxItems": 2
+                },
+                "layer": { "type": "integer" },
+                "sprite": { "type": "string" },
+                "properties": { "type": "object" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "assets": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["sprites", "audio"],
+      "properties": {
+        "sprites": {
+          "type": "object",
+          "additionalProperties": { "type": "string" }
+        },
+        "tilesets": {
+          "type": "object",
+          "additionalProperties": { "type": "string" }
+        },
+        "audio": {
+          "type": "object",
+          "additionalProperties": { "type": "string" }
+        }
+      }
+    },
+    "input": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["move", "jump"],
+      "properties": {
+        "move": {
+          "type": "string",
+          "enum": ["circle_pad", "dpad", "button_a", "button_b", "button_x", "button_y"]
+        },
+        "jump": {
+          "type": "string",
+          "enum": ["circle_pad", "dpad", "button_a", "button_b", "button_x", "button_y", "button_l", "button_r"]
+        },
+        "interact": {
+          "type": "string",
+          "enum": ["circle_pad", "dpad", "button_a", "button_b", "button_x", "button_y"]
+        },
+        "pause": {
+          "type": "string",
+          "enum": ["button_start", "button_select", "button_a", "button_b"]
+        }
+      }
+    },
+    "build": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["outputs", "output_dir", "default_output"],
+      "properties": {
+        "outputs": {
+          "type": "array",
+          "items": { "type": "string", "enum": ["cia", "3dsx"] },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "output_dir": { "type": "string", "minLength": 1 },
+        "default_output": { "type": "string", "enum": ["cia", "3dsx"] }
+      }
+    },
+    "sources": {
+      "type": "array",
+      "description": "User-provided C/C++ source files compiled with the runtime. Optional.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path"],
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^(?!.*\\.\\.)(?!/).+$",
+            "description": "Path relative to project root, e.g. \"src/my_code.c\". No '..' or absolute paths."
+          },
+          "language": { "type": "string", "enum": ["c", "cpp"] }
+        }
+      }
+    },
+    "rules": {
+      "type": "array",
+      "description": "Event-driven game rules. Optional for backward compatibility.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "event", "actions"],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "event": {
+            "type": "string",
+            "enum": [
+              "level_start",
+              "every_frame",
+              "button_pressed",
+              "touch",
+              "collision_enemy",
+              "collect_item",
+              "reach_area",
+              "timer"
+            ]
+          },
+          "target": { "type": "string" },
+          "actions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["action"],
+              "properties": {
+                "action": {
+                  "type": "string",
+                  "enum": [
+                    "set_position",
+                    "set_velocity",
+                    "play_animation",
+                    "set_variable",
+                    "increase_variable",
+                    "decrease_variable",
+                    "play_sound",
+                    "change_scene",
+                    "show_text",
+                    "spawn_object",
+                    "remove_object",
+                    "pause_game"
+                  ]
+                },
+                "params": { "type": "object" }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
