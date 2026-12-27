@@ -46,10 +46,21 @@ function App() {
   }
 
   async function createProject() {
-    await run(
-      () => invoke<string>("create_project", { name, displayName, author, dir }),
-      "Projekt erstellt",
-    );
+    setBusy(true);
+    setStatus(idle);
+    try {
+      const path = await invoke<string>("create_project", { name, displayName, author, dir });
+      const created = await invoke<ProjectFile>("load_project", { path });
+      setProject(created);
+      setLoadedPath(path);
+      setProjectPath(path);
+      setStatus({ kind: "success", message: `Projekt erstellt und geöffnet: ${path}` });
+    } catch (err) {
+      setProject(null);
+      setStatus({ kind: "error", message: String(err) });
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function openProject() {

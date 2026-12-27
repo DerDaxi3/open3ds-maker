@@ -6,7 +6,8 @@ interface Props {
   onChange: (regions: TouchRegion[]) => void;
 }
 
-const emptyForm = { id: "", action: "", x: 10, y: 10, w: 80, h: 40 };
+const emptyForm = { id: "", action: "pause", x: 10, y: 10, w: 80, h: 40 };
+const TOUCH_ACTIONS = ["pause", "toggle_menu", "restart"];
 
 export default function TouchRegionsPanel({ bottom, onChange }: Props) {
   const [form, setForm] = useState(emptyForm);
@@ -73,7 +74,16 @@ export default function TouchRegionsPanel({ bottom, onChange }: Props) {
           </label>
           <label>
             Aktion
-            <input value={form.action} onChange={(e) => set({ action: e.currentTarget.value })} placeholder="pause" />
+            <select value={form.action} onChange={(e) => set({ action: e.currentTarget.value })}>
+              {TOUCH_ACTIONS.map((action) => (
+                <option key={action} value={action}>
+                  {action}
+                </option>
+              ))}
+              {form.action && !TOUCH_ACTIONS.includes(form.action) && (
+                <option value={form.action}>{form.action}</option>
+              )}
+            </select>
           </label>
           <label>
             X

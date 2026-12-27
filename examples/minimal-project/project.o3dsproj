@@ -35,6 +35,11 @@
           "id": "btn_menu",
           "rect": [10, 60, 80, 40],
           "action": "toggle_menu"
+        },
+        {
+          "id": "btn_restart",
+          "rect": [10, 110, 80, 40],
+          "action": "restart"
         }
       ]
     }
@@ -61,6 +66,13 @@
           "id": "coin_1",
           "type": "collectible",
           "position": [150, 150],
+          "layer": 1
+        },
+        {
+          "id": "enemy_1",
+          "type": "enemy_spawn",
+          "position": [250, 180],
+          "size": [32, 32],
           "layer": 1
         },
         {

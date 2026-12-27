@@ -28,10 +28,10 @@ int main(int argc, char* argv[]) {
         hidScanInput();
 
         u32 keysDown = hidKeysDown();
-        // Start or Select exits the runtime.
-        if (keysDown & (KEY_START | KEY_SELECT)) break;
-
         u32 keysHeld = hidKeysHeld();
+        u32 both = KEY_START | KEY_SELECT;
+        if ((keysHeld & both) == both) break;
+        if (keysDown & KEY_START) game.togglePause();
         circlePosition circle;
         hidCirclePadRead(&circle);
 

@@ -15,8 +15,9 @@ The C++ runtime for games built with Open3DS Maker. It is compiled with
 
 - **Move**: D-pad or Circle Pad (left/right)
 - **Jump**: A or B (when on the ground)
-- **Touch button** on the bottom screen: toggles pause
-- **Start + Select**: exit
+- **Touch buttons**: `pause` toggles pause, `toggle_menu` opens/closes the
+  menu, and `restart` reloads the level.
+- **Start**: toggles pause; **Start + Select**: exit.
 
 ## Audio
 
@@ -34,7 +35,8 @@ Audio is **not yet compiled or tested** (no devkitPro in the sandbox).
 - Gravity and jumping with platform collision (land on top of platforms).
 - Collectibles are collected on overlap (shown as segments in the bottom
   status bar).
-- Reaching the goal marks the level as won (screen tint).
+- Reaching the goal marks the level as won and shows a restart button.
+- Enemies patrol horizontally and reset the player on collision.
 
 ## Building
 

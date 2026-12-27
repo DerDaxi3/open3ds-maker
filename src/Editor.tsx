@@ -66,7 +66,9 @@ export default function Editor({
       layer: 1,
       ...(newType === "platform" || newType === "obstacle" || newType === "collision_area"
         ? { size: [100, 20] as [number, number] }
-        : {}),
+        : newType === "enemy_spawn"
+          ? { size: [32, 32] as [number, number] }
+          : {}),
     };
     updateScene((s) => ({ ...s, objects: [...s.objects, obj] }));
     setSelectedId(obj.id);
@@ -247,6 +249,30 @@ export default function Editor({
                   type="number"
                   value={selected.layer}
                   onChange={(e) => updateSelected({ layer: Number(e.currentTarget.value) })}
+                />
+              </label>
+              <label>
+                Breite
+                <input
+                  type="number"
+                  value={selected.size?.[0] ?? 24}
+                  onChange={(e) =>
+                    updateSelected({
+                      size: [Number(e.currentTarget.value), selected.size?.[1] ?? 24],
+                    })
+                  }
+                />
+              </label>
+              <label>
+                Höhe
+                <input
+                  type="number"
+                  value={selected.size?.[1] ?? 24}
+                  onChange={(e) =>
+                    updateSelected({
+                      size: [selected.size?.[0] ?? 24, Number(e.currentTarget.value)],
+                    })
+                  }
                 />
               </label>
             </div>

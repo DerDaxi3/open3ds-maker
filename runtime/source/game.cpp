@@ -41,7 +41,11 @@ bool Game::loadData(const char* path) {
     platforms.clear();
     collectibles.clear();
     goals.clear();
+    enemies.clear();
     touchBindings.clear();
+    dataPath = path;
+    spawnX = player.x;
+    spawnY = player.y;
 
     std::string line;
     while (std::getline(in, line)) {
@@ -79,9 +83,19 @@ bool Game::loadData(const char* path) {
                 collectibles.push_back(c);
             } else if (o.type == "goal") {
                 goals.push_back(o);
+            } else if (o.type == "enemy_spawn") {
+                Enemy e;
+                e.id = o.id;
+                e.x = e.startX = o.x;
+                e.y = o.y;
+                e.w = o.w;
+                e.h = o.h;
+                enemies.push_back(e);
             } else if (o.type == "player_spawn") {
                 player.x = o.x;
-                player.y = o.y - player.h; // spawn sits on top of this point
+                player.y = o.y - player.h;
+                spawnX = player.x;
+                spawnY = player.y;
             }
         }
         // "scene", "format" and unknown records are ignored.
@@ -226,16 +240,49 @@ void Game::updatePlayer(u32 keysHeld, int circleDX) {
     }
 }
 
+void Game::updateEnemies() {
+    if (player.won || paused || menuOpen) return;
+    for (auto& e : enemies) {
+        e.x += e.dir;
+        if (e.x >= e.startX + 80) e.dir = -1;
+        if (e.x <= e.startX) e.dir = 1;
+        if (overlaps(player.x, player.y, player.w, player.h, e.x, e.y, e.w, e.h)) {
+            player.x = spawnX;
+            player.y = spawnY;
+            player.vy = 0;
+            fireEvent("collision_enemy", e.id);
+        }
+    }
+}
+
+void Game::restart() {
+    player = Player();
+    variables.clear();
+    paused = false;
+    menuOpen = false;
+    if (!dataPath.empty()) loadData(dataPath.c_str());
+}
+
 void Game::update(u32 keysHeld, int circleDX, bool touched, int touchX, int touchY) {
     updatePlayer(keysHeld, circleDX);
+    updateEnemies();
     if (user_update) user_update();
 
     if (!touched) return;
+    if ((menuOpen || player.won) && touchX >= 90 && touchX <= 230 && touchY >= 110 && touchY <= 160) {
+        restart();
+        return;
+    }
     for (const auto& t : touchBindings) {
         if (touchX >= t.x && touchX <= t.x + t.w && touchY >= t.y && touchY <= t.y + t.h) {
             if (t.action == "pause") {
-                paused = !paused;
+                togglePause();
                 toggleCount++;
+            } else if (t.action == "toggle_menu") {
+                menuOpen = !menuOpen;
+                paused = menuOpen;
+            } else if (t.action == "restart") {
+                restart();
             }
         }
     }
@@ -270,6 +317,10 @@ void Game::render() {
         }
         for (const auto& g : goals) {
             C2D_DrawRectSolid((int)g.x, (int)g.y, 0, (int)g.w, (int)g.h, colorForType(g.type));
+        }
+        for (const auto& e : enemies) {
+            C2D_DrawRectSolid((int)e.x, (int)e.y, 0, (int)e.w, (int)e.h,
+                              C2D_Color32f(0.9f, 0.25f, 0.3f, 1.0f));
         }
         u32 playerColor = paused ? C2D_Color32f(0.5f, 0.5f, 0.5f, 1.0f)
                                  : C2D_Color32f(0.3f, 0.79f, 0.94f, 1.0f);
@@ -312,5 +363,8 @@ void Game::render() {
     }
     if (player.won) {
         C2D_DrawRectSolid(0, 0, 0, bottomW, bottomH, C2D_Color32f(0.02f, 0.5f, 0.3f, 0.4f));
+    }
+    if (menuOpen || player.won) {
+        C2D_DrawRectSolid(90, 110, 0, 140, 50, C2D_Color32f(0.02f, 0.5f, 0.3f, 1.0f));
     }
 }

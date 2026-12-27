@@ -25,6 +25,12 @@ struct Collectible {
     bool collected = false;
 };
 
+struct Enemy {
+    std::string id;
+    float x = 0, y = 0, w = 24, h = 24;
+    float startX = 0, dir = 1;
+};
+
 struct RuleAction {
     std::string type;
     std::string params; // raw JSON, interpreted per action type
@@ -82,6 +88,7 @@ public:
 
     bool isPaused() const { return paused; }
     bool hasData() const { return loaded; }
+    void togglePause() { paused = !paused; menuOpen = false; }
 
 private:
     C3D_RenderTarget* top = nullptr;
@@ -94,14 +101,20 @@ private:
     std::vector<RuntimeObject> platforms;
     std::vector<Collectible> collectibles;
     std::vector<RuntimeObject> goals;
+    std::vector<Enemy> enemies;
+    float spawnX = 50, spawnY = 180;
     std::vector<TouchBinding> touchBindings;
     std::vector<Rule> rules;
     std::map<std::string, int> variables;
     int topW = 400, topH = 240;
     int bottomW = 320, bottomH = 240;
+    bool menuOpen = false;
+    std::string dataPath;
 
     void executeAction(const RuleAction& action);
     void updatePlayer(u32 keysHeld, int circleDX);
+    void updateEnemies();
+    void restart();
     static bool overlaps(float ax, float ay, float aw, float ah,
                           float bx, float by, float bw, float bh);
 };
